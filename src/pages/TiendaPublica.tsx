@@ -540,14 +540,10 @@ export default function TiendaPublica() {
   const slug = rawSlug?.trim().toLowerCase() || undefined;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
-
-  const {
-    storeName,
-    storeSlogan,
-    logoUrl,
-    instagram,
-    waNumber,
-  } = useStoreConfig();
+  const [hasSession, setHasSession] = useState(false);
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setHasSession(!!data.session));
+  }, []);
 
   // ── Slug company lookup ──
   const {
@@ -563,6 +559,7 @@ export default function TiendaPublica() {
         .select("id, name, wa_number, logo_url, color_primario")
         .eq("slug", slug)
         .eq("activo", true)
+        .eq("tienda_publica", true)
         .maybeSingle();
       // Propagar el fallo en vez de devolver null: si no se distingue "no existe"
       // de "la consulta fallo", cualquier error termina mostrando un 404 enganoso.
@@ -600,7 +597,18 @@ export default function TiendaPublica() {
     staleTime: 10 * 60 * 1000,
   });
 
-  // Effective brand: slug company overrides GRC defaults when present
+  // La marca y el contacto salen SIEMPRE de la empresa dueña de la tienda visitada
+  // (por slug, o la principal en /tienda). Nunca de la empresa del visitante.
+  const storeCompanyId = slug ? (slugCompany?.id ?? null) : (defaultCompany?.id ?? null);
+  const {
+    storeName,
+    storeSlogan,
+    logoUrl,
+    instagram,
+    waNumber,
+  } = useStoreConfig(storeCompanyId);
+
+  // Effective brand: datos de la tabla companies tienen prioridad sobre store_config
   const effectiveName  = slug && slugCompany ? slugCompany.name : storeName;
   const effectiveWaNum = slug && slugCompany?.wa_number ? slugCompany.wa_number : waNumber;
   const effectiveLogo  = slug && slugCompany?.logo_url  ? slugCompany.logo_url  : logoUrl;
@@ -747,14 +755,18 @@ export default function TiendaPublica() {
         <Package className="w-16 h-16 text-gray-200 mb-4" />
         <h1 className="text-2xl font-black text-[#111] mb-2">Tienda no encontrada</h1>
         <p className="text-gray-400 text-sm mb-6">
-          La tienda <strong>{slug}</strong> no existe o no está disponible.
+          La tienda <strong>{slug}</strong> no existe o no está disponible por ahora.
         </p>
-        <a
-          href="/tienda"
-          className="bg-[#C1272D] text-white font-bold px-6 py-2.5 rounded-full text-sm hover:bg-[#A01E22] transition-colors"
-        >
-          Ver tienda principal
-        </a>
+        {/* Sin enlace a otra tienda: un cliente de esta marca no debe terminar en la de otra empresa.
+            Si quien la ve tiene sesión iniciada (el dueño revisando), puede volver a su panel. */}
+        {hasSession && (
+          <a
+            href="/"
+            className="bg-[#111] text-white font-bold px-6 py-2.5 rounded-full text-sm hover:bg-black transition-colors"
+          >
+            Volver a mi panel
+          </a>
+        )}
       </div>
     );
   }

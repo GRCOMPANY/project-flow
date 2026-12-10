@@ -1,47 +1,100 @@
-import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
 const db = supabase as any;
 
+/**
+ * Módulos que una empresa puede tener encendidos. Los define el equipo GRC
+ * (columna companies.modulos); cada empresa ve en el menú y en las pantallas
+ * solo lo que tiene activo. Nada de la app debe suponer que la empresa es GRC.
+ */
+export type Modulo =
+  | 'productos'
+  | 'inventario'
+  | 'ventas'
+  | 'vendedores'
+  | 'tienda'
+  | 'tareas'
+  | 'creativos'
+  | 'proveedores'
+  | 'ia'
+  | 'revendedores'
+  | 'catalogo_mayorista';
+
+// Si la columna aún no existe (migración sin aplicar) no se apaga nada:
+// la app se comporta como antes en lugar de quedar vacía.
+const MODULOS_SIN_CONFIG: Record<Modulo, boolean> = {
+  productos: true, inventario: true, ventas: true, vendedores: true, tienda: true,
+  tareas: true, creativos: true, proveedores: true, ia: true, revendedores: true,
+  catalogo_mayorista: true,
+};
+
+interface CompanyInfo {
+  companyId: string | null;
+  name: string | null;
+  logoUrl: string | null;
+  slug: string | null;
+  isGRC: boolean;
+  tiendaPublica: boolean;
+  modulos: Record<Modulo, boolean>;
+}
+
+const EMPTY: CompanyInfo = {
+  companyId: null, name: null, logoUrl: null, slug: null,
+  isGRC: false, tiendaPublica: false, modulos: MODULOS_SIN_CONFIG,
+};
+
+async function fetchCompany(userId: string): Promise<CompanyInfo> {
+  const { data: cu } = await supabase
+    .from('company_users')
+    .select('company_id')
+    .eq('user_id', userId)
+    .limit(1)
+    .maybeSingle();
+
+  if (!cu?.company_id) return EMPTY;
+
+  const { data: co } = await db
+    .from('companies')
+    .select('*')
+    .eq('id', cu.company_id)
+    .maybeSingle();
+
+  const raw = (co?.modulos ?? null) as Partial<Record<Modulo, boolean>> | null;
+  const modulos = raw
+    ? (Object.keys(MODULOS_SIN_CONFIG) as Modulo[]).reduce(
+        (acc, k) => ({ ...acc, [k]: raw[k] === true }),
+        {} as Record<Modulo, boolean>,
+      )
+    : MODULOS_SIN_CONFIG;
+
+  return {
+    companyId: cu.company_id,
+    name: co?.name ?? null,
+    logoUrl: co?.logo_url ?? null,
+    slug: co?.slug ?? null,
+    isGRC: co?.is_grc === true,
+    tiendaPublica: co?.tienda_publica === true,
+    modulos,
+  };
+}
+
 export function useCompany() {
   const { user } = useAuth();
-  const [companyId, setCompanyId] = useState<string | null>(null);
-  const [isGRC, setIsGRC] = useState(false);
-  const [slug, setSlug] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (!user) {
-      setCompanyId(null);
-      setIsGRC(false);
-      setLoading(false);
-      return;
-    }
+  const { data, isLoading } = useQuery({
+    queryKey: ['company-of-user', user?.id],
+    queryFn: () => fetchCompany(user!.id),
+    enabled: !!user,
+    staleTime: 5 * 60 * 1000,
+  });
 
-    const fetchCompany = async () => {
-      const { data: cu } = await supabase
-        .from('company_users')
-        .select('company_id')
-        .eq('user_id', user.id)
-        .limit(1)
-        .maybeSingle();
+  const info = data ?? EMPTY;
 
-      if (cu?.company_id) {
-        setCompanyId(cu.company_id);
-        const { data: co } = await db
-          .from('companies')
-          .select('is_grc, slug')
-          .eq('id', cu.company_id)
-          .maybeSingle();
-        setIsGRC(co?.is_grc === true);
-        setSlug(co?.slug ?? null);
-      }
-      setLoading(false);
-    };
-
-    fetchCompany();
-  }, [user]);
-
-  return { companyId, isGRC, slug, loading };
+  return {
+    ...info,
+    tieneModulo: (m: Modulo) => info.modulos[m] === true,
+    loading: !!user && isLoading,
+  };
 }

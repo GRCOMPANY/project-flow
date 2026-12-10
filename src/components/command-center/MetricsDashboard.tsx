@@ -1,13 +1,17 @@
 import { useState, useMemo } from 'react';
-import { TrendingUp, TrendingDown, Minus, ShoppingCart, DollarSign, BarChart3, Percent, ChevronLeft } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { TrendingUp, TrendingDown, Minus, DollarSign, BarChart3, Percent, ChevronLeft, ShoppingCart } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { supabase } from '@/integrations/supabase/client';
+import { useCompany } from '@/hooks/useCompany';
 
 const MONTH_NAMES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
 ];
+const MONTH_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 interface SaleRecord {
   saleDate: string;
@@ -22,14 +26,24 @@ interface SparklineData {
   label: string;
   values: number[];
   trend: 'up' | 'down' | 'stable';
-  trendPercent: number;
+  trendText: string;
   currentValue: string;
+  subValue?: string;
   icon: React.ReactNode;
 }
 
 interface MetricsDashboardProps {
   sales: SaleRecord[];
   className?: string;
+}
+
+/** Resumen de un periodo. Misma forma que devuelve la función metricas_ventas. */
+interface Resumen {
+  ventas: number;
+  unidades: number;
+  ganancia: number;
+  margen_pct: number;
+  por_dia: { dia: string; ventas: number; ganancia: number; unidades: number }[];
 }
 
 function AreaSparkline({ values, trend }: { values: number[]; trend: 'up' | 'down' | 'stable' }) {
@@ -81,13 +95,13 @@ function AreaSparkline({ values, trend }: { values: number[]; trend: 'up' | 'dow
   );
 }
 
-function MetricCard({ data }: { data: SparklineData }) {
+function MetricCard({ data, comparacion }: { data: SparklineData; comparacion: string }) {
   const TrendIcon = data.trend === 'up' ? TrendingUp : data.trend === 'down' ? TrendingDown : Minus;
 
-  const trendBadgeClass = data.trend === 'up' 
-    ? 'comparison-badge-up' 
-    : data.trend === 'down' 
-      ? 'comparison-badge-down' 
+  const trendBadgeClass = data.trend === 'up'
+    ? 'comparison-badge-up'
+    : data.trend === 'down'
+      ? 'comparison-badge-down'
       : 'comparison-badge-stable';
 
   return (
@@ -102,25 +116,26 @@ function MetricCard({ data }: { data: SparklineData }) {
           </span>
         </div>
       </div>
-      
+
       <div className="flex items-end justify-between gap-4">
-        <div className="space-y-2.5">
-          <p className="text-2xl md:text-3xl lg:text-4xl font-bold text-primary tracking-tight" style={{ fontFeatureSettings: "'tnum'" }}>
+        <div className="space-y-2.5 min-w-0">
+          <p className="text-2xl md:text-3xl font-bold text-primary tracking-tight truncate" style={{ fontFeatureSettings: "'tnum'" }}>
             {data.currentValue}
           </p>
+          {data.subValue && (
+            <p className="text-xs text-muted-foreground -mt-1">{data.subValue}</p>
+          )}
           <div className="flex flex-col gap-1">
             <div className={cn("comparison-badge", trendBadgeClass)}>
               <TrendIcon className="w-3 h-3" />
-              <span>
-                {data.trend === 'stable' ? '0%' : `${data.trend === 'up' ? '+' : ''}${data.trendPercent}%`}
-              </span>
+              <span>{data.trendText}</span>
             </div>
             <span className="text-[10px] text-muted-foreground pl-0.5">
-              vs mes anterior
+              {comparacion}
             </span>
           </div>
         </div>
-        
+
         <div className="hidden sm:block shrink-0">
           <AreaSparkline values={data.values} trend={data.trend} />
         </div>
@@ -129,110 +144,180 @@ function MetricCard({ data }: { data: SparklineData }) {
   );
 }
 
-function calcTrend(current: number, previous: number): { trend: 'up' | 'down' | 'stable'; percent: number } {
-  if (previous === 0 && current === 0) return { trend: 'stable', percent: 0 };
-  if (previous === 0) return { trend: 'up', percent: 100 };
-  const change = ((current - previous) / previous) * 100;
-  if (Math.abs(change) < 2) return { trend: 'stable', percent: 0 };
-  return { trend: change > 0 ? 'up' : 'down', percent: Math.abs(Math.round(change)) };
+const pesos = (n: number) => `$${Math.round(n).toLocaleString('es-CO')}`;
+
+/** Fecha YYYY-MM-DD en hora de Bogotá. */
+function diaBogota(d: Date | string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date(d));
+}
+
+function iso(y: number, m: number, d: number): string {
+  return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/** Cambio porcentual con un decimal. Sin base anterior no hay % que mostrar. */
+function variacion(actual: number, anterior: number): { trend: 'up' | 'down' | 'stable'; text: string } {
+  if (anterior === 0) {
+    return actual === 0 ? { trend: 'stable', text: 'Sin cambio' } : { trend: 'up', text: 'Nuevo' };
+  }
+  const pct = Math.round(((actual - anterior) / Math.abs(anterior)) * 1000) / 10;
+  if (pct === 0) return { trend: 'stable', text: '0%' };
+  return { trend: pct > 0 ? 'up' : 'down', text: `${pct > 0 ? '+' : ''}${pct.toLocaleString('es-CO')}%` };
+}
+
+/** Para el margen la comparación correcta es en puntos porcentuales, no en %. */
+function variacionPuntos(actual: number, anterior: number): { trend: 'up' | 'down' | 'stable'; text: string } {
+  const pp = Math.round((actual - anterior) * 10) / 10;
+  if (pp === 0) return { trend: 'stable', text: '0 pts' };
+  return { trend: pp > 0 ? 'up' : 'down', text: `${pp > 0 ? '+' : ''}${pp.toLocaleString('es-CO')} pts` };
+}
+
+/** Respaldo: mismo cálculo que metricas_ventas, hecho en el navegador, por si la función aún no existe. */
+function resumenLocal(sales: SaleRecord[], desde: string, hasta: string): Resumen {
+  const porDia = new Map<string, { ventas: number; ganancia: number; unidades: number }>();
+  let ventas = 0, unidades = 0, ganancia = 0;
+  for (const s of sales) {
+    const dia = diaBogota(s.saleDate);
+    if (dia < desde || dia > hasta) continue;
+    const g = (s.marginAtSale || 0) * s.quantity;
+    ventas += Number(s.totalAmount) || 0;
+    unidades += s.quantity;
+    ganancia += g;
+    const acc = porDia.get(dia) ?? { ventas: 0, ganancia: 0, unidades: 0 };
+    acc.ventas += Number(s.totalAmount) || 0; acc.ganancia += g; acc.unidades += s.quantity;
+    porDia.set(dia, acc);
+  }
+  return {
+    ventas, unidades, ganancia,
+    margen_pct: ventas === 0 ? 0 : Math.round((1000 * ganancia) / ventas) / 10,
+    por_dia: [...porDia.entries()].map(([dia, v]) => ({ dia, ...v })),
+  };
+}
+
+async function obtenerResumen(companyId: string, desde: string, hasta: string): Promise<Resumen | null> {
+  const { data, error } = await (supabase.rpc as any)('metricas_ventas', {
+    p_company_id: companyId, p_desde: desde, p_hasta: hasta,
+  });
+  if (error || !data) return null; // la función aún no está aplicada → respaldo local
+  const r = data as any;
+  return {
+    ventas: Number(r.ventas) || 0,
+    unidades: Number(r.unidades) || 0,
+    ganancia: Number(r.ganancia) || 0,
+    margen_pct: Number(r.margen_pct) || 0,
+    por_dia: (r.por_dia ?? []).map((d: any) => ({
+      dia: d.dia, ventas: Number(d.ventas) || 0, ganancia: Number(d.ganancia) || 0, unidades: Number(d.unidades) || 0,
+    })),
+  };
 }
 
 export function MetricsDashboard({ sales, className }: MetricsDashboardProps) {
-  const now = new Date();
-  const [selectedMonth, setSelectedMonth] = useState(now.getMonth());
-  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const { companyId } = useCompany();
+  const hoy = diaBogota(new Date());
+  const [hoyY, hoyM, hoyD] = hoy.split('-').map(Number);
+  const [selectedMonth, setSelectedMonth] = useState(hoyM - 1);
+  const [selectedYear, setSelectedYear] = useState(hoyY);
 
   const availableYears = useMemo(() => {
-    const years = new Set(sales.map(s => new Date(s.saleDate).getFullYear()));
-    years.add(now.getFullYear());
+    const years = new Set(sales.map(s => Number(diaBogota(s.saleDate).slice(0, 4))));
+    years.add(hoyY);
     return Array.from(years).sort((a, b) => b - a);
-  }, [sales]);
+  }, [sales, hoyY]);
 
-  const isCurrentMonth = selectedMonth === now.getMonth() && selectedYear === now.getFullYear();
+  const isCurrentMonth = selectedMonth === hoyM - 1 && selectedYear === hoyY;
 
   const goToPreviousMonth = () => {
     if (selectedMonth === 0) { setSelectedMonth(11); setSelectedYear(y => y - 1); }
     else setSelectedMonth(m => m - 1);
   };
+  const goToCurrentMonth = () => { setSelectedMonth(hoyM - 1); setSelectedYear(hoyY); };
 
-  const goToCurrentMonth = () => { setSelectedMonth(now.getMonth()); setSelectedYear(now.getFullYear()); };
+  // Periodo actual: del 1 al día de hoy (mes en curso) o el mes completo (meses pasados).
+  // Periodo anterior: los MISMOS días del mes anterior, para comparar peras con peras.
+  const periodos = useMemo(() => {
+    const diasMes = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+    const ultimoDia = isCurrentMonth ? hoyD : diasMes;
+    const pm = selectedMonth === 0 ? 11 : selectedMonth - 1;
+    const py = selectedMonth === 0 ? selectedYear - 1 : selectedYear;
+    const diasMesPrev = new Date(py, pm + 1, 0).getDate();
+    const ultimoPrev = Math.min(ultimoDia, diasMesPrev);
+    return {
+      desde: iso(selectedYear, selectedMonth, 1),
+      hasta: iso(selectedYear, selectedMonth, ultimoDia),
+      prevDesde: iso(py, pm, 1),
+      prevHasta: iso(py, pm, ultimoPrev),
+      ultimoDia,
+      etiqueta: `vs 1–${ultimoPrev} ${MONTH_SHORT[pm]}`,
+    };
+  }, [selectedMonth, selectedYear, isCurrentMonth, hoyD]);
+
+  const { data: remoto } = useQuery({
+    queryKey: ['metricas-ventas', companyId, periodos.desde, periodos.hasta],
+    enabled: !!companyId,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const [actual, anterior] = await Promise.all([
+        obtenerResumen(companyId!, periodos.desde, periodos.hasta),
+        obtenerResumen(companyId!, periodos.prevDesde, periodos.prevHasta),
+      ]);
+      return actual && anterior ? { actual, anterior } : null;
+    },
+  });
 
   const metricsData = useMemo(() => {
-    const filterByMonth = (month: number, year: number) =>
-      sales.filter(s => { const d = new Date(s.saleDate); return d.getMonth() === month && d.getFullYear() === year; });
+    const actual = remoto?.actual ?? resumenLocal(sales, periodos.desde, periodos.hasta);
+    const anterior = remoto?.anterior ?? resumenLocal(sales, periodos.prevDesde, periodos.prevHasta);
 
-    const currentSales = filterByMonth(selectedMonth, selectedYear);
-    const prevMonth = selectedMonth === 0 ? 11 : selectedMonth - 1;
-    const prevYear = selectedMonth === 0 ? selectedYear - 1 : selectedYear;
-    const previousSales = filterByMonth(prevMonth, prevYear);
+    const serie = (campo: 'ventas' | 'ganancia') => {
+      const m = new Map(actual.por_dia.map(d => [d.dia, d[campo]]));
+      return Array.from({ length: periodos.ultimoDia }, (_, i) =>
+        m.get(iso(selectedYear, selectedMonth, i + 1)) ?? 0);
+    };
+    const serieMargen = () => {
+      const m = new Map(actual.por_dia.map(d => [d.dia, d.ventas ? (100 * d.ganancia) / d.ventas : 0]));
+      return Array.from({ length: periodos.ultimoDia }, (_, i) =>
+        m.get(iso(selectedYear, selectedMonth, i + 1)) ?? 0);
+    };
 
-    const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
-
-    const salesPerDay = Array.from({ length: daysInMonth }, (_, i) => {
-      const day = i + 1;
-      return currentSales.filter(s => new Date(s.saleDate).getDate() === day).reduce((sum, s) => sum + s.quantity, 0);
-    });
-
-    const profitPerDay = Array.from({ length: daysInMonth }, (_, i) => {
-      const day = i + 1;
-      return currentSales
-        .filter(s => new Date(s.saleDate).getDate() === day && s.paymentStatus === 'pagado')
-        .reduce((sum, s) => sum + ((s.marginAtSale || 0) * s.quantity), 0);
-    });
-
-    const marginPerDay = Array.from({ length: daysInMonth }, (_, i) => {
-      const day = i + 1;
-      const daySales = currentSales.filter(s => new Date(s.saleDate).getDate() === day && s.paymentStatus === 'pagado');
-      if (daySales.length === 0) return 0;
-      return daySales.reduce((sum, s) => sum + (s.marginAtSale || 0), 0) / daySales.length;
-    });
-
-    const totalSales = currentSales.reduce((sum, s) => sum + s.quantity, 0);
-    const prevTotalSales = previousSales.reduce((sum, s) => sum + s.quantity, 0);
-
-    const totalProfit = currentSales.filter(s => s.paymentStatus === 'pagado').reduce((sum, s) => sum + ((s.marginAtSale || 0) * s.quantity), 0);
-    const prevTotalProfit = previousSales.filter(s => s.paymentStatus === 'pagado').reduce((sum, s) => sum + ((s.marginAtSale || 0) * s.quantity), 0);
-
-    const paidCurrent = currentSales.filter(s => s.paymentStatus === 'pagado' && s.marginAtSale != null);
-    const avgMargin = paidCurrent.length > 0 ? Math.round(paidCurrent.reduce((sum, s) => sum + (s.marginAtSale || 0), 0) / paidCurrent.length) : 0;
-    const paidPrev = previousSales.filter(s => s.paymentStatus === 'pagado' && s.marginAtSale != null);
-    const prevAvgMargin = paidPrev.length > 0 ? Math.round(paidPrev.reduce((sum, s) => sum + (s.marginAtSale || 0), 0) / paidPrev.length) : 0;
-
-    const salesTrend = calcTrend(totalSales, prevTotalSales);
-    const profitTrend = calcTrend(totalProfit, prevTotalProfit);
-    const marginTrend = calcTrend(avgMargin, prevAvgMargin);
+    const vVentas = variacion(actual.ventas, anterior.ventas);
+    const vGanancia = variacion(actual.ganancia, anterior.ganancia);
+    const vMargen = actual.ventas === 0 && anterior.ventas === 0
+      ? { trend: 'stable' as const, text: 'Sin cambio' }
+      : variacionPuntos(actual.margen_pct, anterior.margen_pct);
 
     return {
       salesData: {
         label: 'Ventas',
-        values: salesPerDay,
-        trend: salesTrend.trend,
-        trendPercent: salesTrend.percent,
-        currentValue: totalSales.toString(),
+        values: serie('ventas'),
+        trend: vVentas.trend,
+        trendText: vVentas.text,
+        currentValue: pesos(actual.ventas),
+        subValue: `${actual.unidades.toLocaleString('es-CO')} unidades`,
         icon: <ShoppingCart className="w-5 h-5" />,
       } as SparklineData,
       profitData: {
         label: 'Ganancia',
-        values: profitPerDay,
-        trend: profitTrend.trend,
-        trendPercent: profitTrend.percent,
-        currentValue: `$${totalProfit.toLocaleString()}`,
+        values: serie('ganancia'),
+        trend: vGanancia.trend,
+        trendText: vGanancia.text,
+        currentValue: pesos(actual.ganancia),
+        subValue: 'Precio de venta − costo',
         icon: <DollarSign className="w-5 h-5" />,
       } as SparklineData,
       marginData: {
-        label: 'Margen Prom.',
-        values: marginPerDay,
-        trend: marginTrend.trend,
-        trendPercent: marginTrend.percent,
-        currentValue: `${avgMargin}%`,
+        label: 'Margen real',
+        values: serieMargen(),
+        trend: vMargen.trend,
+        trendText: vMargen.text,
+        currentValue: `${actual.margen_pct.toLocaleString('es-CO')}%`,
+        subValue: 'De cada $100 vendidos',
         icon: <Percent className="w-5 h-5" />,
       } as SparklineData,
     };
-  }, [sales, selectedMonth, selectedYear]);
+  }, [remoto, sales, periodos, selectedMonth, selectedYear]);
 
   return (
     <div className={cn("space-y-5", className)}>
-      {/* Section Header */}
       <div className="flex items-center gap-2">
         <div className="w-9 h-9 rounded-xl bg-muted/60 flex items-center justify-center">
           <BarChart3 className="w-4.5 h-4.5 text-muted-foreground" />
@@ -242,13 +327,12 @@ export function MetricsDashboard({ sales, className }: MetricsDashboardProps) {
             Métricas del Mes
           </span>
           <p className="text-xs text-muted-foreground">
-            Comparativa vs mes anterior
+            {MONTH_NAMES[selectedMonth]} 1–{periodos.ultimoDia} comparado con los mismos días del mes anterior
           </p>
         </div>
         <div className="h-px flex-1 bg-border/50" />
       </div>
 
-      {/* Period Selector */}
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="outline" size="icon" onClick={goToPreviousMonth} title="Mes anterior">
           <ChevronLeft className="w-4 h-4" />
@@ -283,11 +367,10 @@ export function MetricsDashboard({ sales, className }: MetricsDashboardProps) {
         )}
       </div>
 
-      {/* Metrics Grid */}
       <div className="grid gap-4 md:gap-6 grid-cols-1 md:grid-cols-3">
-        <MetricCard data={metricsData.salesData} />
-        <MetricCard data={metricsData.profitData} />
-        <MetricCard data={metricsData.marginData} />
+        <MetricCard data={metricsData.salesData} comparacion={periodos.etiqueta} />
+        <MetricCard data={metricsData.profitData} comparacion={periodos.etiqueta} />
+        <MetricCard data={metricsData.marginData} comparacion={periodos.etiqueta} />
       </div>
     </div>
   );

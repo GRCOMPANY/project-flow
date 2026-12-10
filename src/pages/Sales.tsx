@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useSales, OPERATIONAL_STATUS_LABELS } from '@/hooks/useSales';
@@ -123,7 +123,9 @@ export default function Sales() {
   const { creatives } = useCreatives();
   const { isAdmin } = useAuth();
   const { toast } = useToast();
-  const { slug } = useCompany();
+  const { slug, name: companyName, tieneModulo, tiendaPublica } = useCompany();
+  // Empresas sin revendedores (ej. una boutique) solo hacen venta directa: no se les pregunta el tipo.
+  const usaRevendedores = tieneModulo('revendedores');
   const { setupOn, nextKey, markStep } = useOnboarding();
   const isOnboardingStep = setupOn && nextKey === 'link';
 
@@ -140,6 +142,10 @@ export default function Sales() {
 
   // Form fields - Sale Type First (OBLIGATORIO)
   const [saleType, setSaleType] = useState<SaleType | null>(null);
+  // Sin módulo de revendedores toda venta es directa (también al editar o abrir el formulario).
+  useEffect(() => {
+    if (!usaRevendedores && saleType === null) setSaleType('directa');
+  }, [usaRevendedores, saleType]);
   const [productId, setProductId] = useState('');
   const [resellerId, setResellerId] = useState('');
   const [quantity, setQuantity] = useState(1);
@@ -294,7 +300,7 @@ export default function Sales() {
   }, [filteredSales]);
 
   const resetForm = () => {
-    setSaleType(null);
+    setSaleType(usaRevendedores ? null : 'directa');
     setProductId('');
     setResellerId('');
     setQuantity(1);
@@ -441,7 +447,12 @@ export default function Sales() {
   }
 
   const handleShareLink = async () => {
-    const url = slug ? `https://mindful-project-tasks.vercel.app/tienda/${slug}` : window.location.origin + '/tienda';
+    // Sin tienda pública propia no hay link que compartir (nunca el de otra empresa).
+    if (!slug || !tiendaPublica) {
+      toast({ title: 'Tu tienda pública no está activa', description: 'Actívala en Tienda para tener un link propio.', variant: 'destructive' });
+      return;
+    }
+    const url = `${window.location.origin}/tienda/${slug}`;
     navigator.clipboard.writeText(url).catch(() => {});
     if (isOnboardingStep) {
       await markStep('link');
@@ -854,7 +865,8 @@ export default function Sales() {
           </DialogHeader>
 
           <div className="space-y-6 py-4">
-            {/* TIPO DE VENTA - OBLIGATORIO */}
+            {/* TIPO DE VENTA - solo para empresas con módulo de revendedores */}
+            {usaRevendedores && (
             <div className="space-y-4">
               <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">
                 🎯 Tipo de venta <span className="text-destructive">*</span>
@@ -901,12 +913,13 @@ export default function Sales() {
                     : 'bg-secondary text-secondary-foreground'
                 }`}>
                   {saleType === 'directa' 
-                    ? '💵 Esta venta genera ingreso directo para GRC'
-                    : '🤝 GRC vende el producto al revendedor, no al cliente final'
+                    ? `💵 Esta venta genera ingreso directo para ${companyName ?? 'tu empresa'}`
+                    : `🤝 ${companyName ?? 'Tu empresa'} vende el producto al revendedor, no al cliente final`
                   }
                 </div>
               )}
             </div>
+            )}
 
             {/* ORIGEN DE VENTA */}
             {saleType && (

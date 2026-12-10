@@ -44,13 +44,19 @@ export const BRAND_DEFAULTS = {
 export type BrandKey = keyof typeof BRAND_DEFAULTS;
 
 /**
- * Fetches all store configuration from store_config table.
- * Falls back to BRAND_DEFAULTS if a key is missing from the DB.
- * Results are cached for 5 minutes.
+ * Configuración de marca de UNA tienda (tabla store_config).
+ *
+ * - Páginas públicas (tienda, producto, catálogo): pasar el id de la empresa
+ *   DUEÑA de la tienda que se está visitando. Nunca la del visitante: si no,
+ *   un usuario de otra empresa vería la tienda con su propia marca.
+ * - Panel interno (/tienda-config): sin argumento, usa la empresa del usuario.
+ *
+ * Si falta una clave se usan los BRAND_DEFAULTS neutros. Caché de 5 minutos.
  */
-export function useStoreConfig() {
+export function useStoreConfig(storeCompanyId?: string | null) {
   const db = supabase as any;
-  const { companyId } = useCompany();
+  const { companyId: userCompanyId } = useCompany();
+  const companyId = storeCompanyId === undefined ? userCompanyId : storeCompanyId;
 
   const { data = {} } = useQuery({
     queryKey: ["store-brand-config", companyId],

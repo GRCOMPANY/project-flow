@@ -42,12 +42,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     }
 
-    // Fetch role
+    // Rol dentro de SU empresa (company_users): dueño o admin de la empresa = admin en la app.
+    // Es el mismo criterio que usa la base de datos (is_company_admin) para permitir escrituras.
+    // user_roles es global y quedó del modelo de una sola empresa: solo se usa si el
+    // usuario aún no pertenece a ninguna empresa.
+    const { data: membership } = await supabase
+      .from('company_users')
+      .select('role')
+      .eq('user_id', userId)
+      .eq('status', 'active')
+      .limit(1)
+      .maybeSingle();
+
+    if (membership?.role) {
+      setRole(['owner', 'admin'].includes(membership.role as string) ? 'admin' : 'colaborador');
+      return;
+    }
+
     const { data: roleData } = await supabase
       .from('user_roles')
       .select('role')
       .eq('user_id', userId)
-      .single();
+      .maybeSingle();
 
     if (roleData) {
       setRole(roleData.role as Role);

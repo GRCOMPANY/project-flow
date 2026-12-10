@@ -25,7 +25,7 @@ type FilterType = 'all' | ProductPriority | 'sin_creativos' | 'destacados';
 const Products = () => {
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
-  const { slug: companySlug } = useCompany();
+  const { slug: companySlug, tiendaPublica, tieneModulo } = useCompany();
   const { toast } = useToast();
   const { setupOn, nextKey, markStep } = useOnboarding();
   const { products, loading: productsLoading, addProduct, uploadProductImage, checkSkuAvailable } = useProducts();
@@ -132,28 +132,27 @@ const Products = () => {
             </div>
             
             <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-2"
-                onClick={() => {
-                  if (!companySlug) {
-                    toast({ title: "Empresa sin slug configurado", description: "Contacta al administrador para configurar el slug de la empresa.", variant: "destructive" });
-                    return;
-                  }
-                  window.open(`https://mindful-project-tasks.vercel.app/tienda/${companySlug}`, "_blank");
-                }}
-              >
-                🛍️ Ver tienda
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-2"
-                onClick={() => window.open("https://mindful-project-tasks.vercel.app/catalogo", "_blank")}
-              >
-                📦 Ver catálogo mayorista
-              </Button>
+              {/* Solo si la empresa tiene tienda pública encendida: nunca se cae a la tienda de otra empresa */}
+              {tieneModulo('tienda') && tiendaPublica && companySlug && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2"
+                  onClick={() => window.open(`${window.location.origin}/tienda/${companySlug}`, "_blank")}
+                >
+                  🛍️ Ver tienda
+                </Button>
+              )}
+              {tieneModulo('catalogo_mayorista') && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2"
+                  onClick={() => window.open(`${window.location.origin}/catalogo`, "_blank")}
+                >
+                  📦 Ver catálogo mayorista
+                </Button>
+              )}
               {isAdmin && (
                 <Button onClick={() => setFormOpen(true)} className="gap-2 shadow-lg shadow-primary/20">
                   <Plus className="w-4 h-4" />
