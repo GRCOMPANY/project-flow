@@ -1,5 +1,5 @@
-import { Seller, ResellerType } from '@/types';
-import { RESELLER_TYPE_LABELS } from '@/hooks/useSellers';
+import { Cliente } from '@/types';
+import { CLIENTE_TIPO_LABELS } from '@/hooks/useClientes';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -7,7 +7,7 @@ import {
   Users, 
   Phone, 
   Edit2, 
-  Trash2, 
+  Power, 
   DollarSign, 
   Clock, 
   ShoppingCart,
@@ -16,22 +16,22 @@ import {
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
 
-interface ResellerCardProps {
-  seller: Seller;
+interface ClienteCardProps {
+  cliente: Cliente;
   isAdmin: boolean;
   onEdit: () => void;
   onDelete: () => void;
   onViewDetail: () => void;
 }
 
-export function ResellerCard({ 
-  seller, 
+export function ClienteCard({ 
+  cliente, 
   isAdmin, 
   onEdit, 
   onDelete,
   onViewDetail 
-}: ResellerCardProps) {
-  const hasPendingBalance = (seller.pendingBalance || 0) > 0;
+}: ClienteCardProps) {
+  const hasPendingBalance = cliente.porCobrar > 0;
   
   return (
     <Card className={`hover:shadow-md transition-shadow ${hasPendingBalance ? 'border-amber-500/50' : ''}`}>
@@ -46,21 +46,15 @@ export function ResellerCard({
             <div className="flex-1 min-w-0">
               {/* Header */}
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-lg font-semibold text-foreground">{seller.name}</h3>
-                <Badge variant={seller.status === 'activo' ? 'default' : 'secondary'}>
-                  {seller.status}
-                </Badge>
-                {seller.type && seller.type !== 'revendedor' && (
-                  <Badge variant="outline">
-                    {RESELLER_TYPE_LABELS[seller.type]}
-                  </Badge>
-                )}
+                <h3 className="text-lg font-semibold text-foreground">{cliente.nombre}</h3>
+                <Badge variant="outline">{CLIENTE_TIPO_LABELS[cliente.tipo]}</Badge>
+                {!cliente.activo && <Badge variant="secondary">inactivo</Badge>}
               </div>
               
               {/* Contact */}
-              {seller.contact && (
+              {(cliente.contacto || cliente.ciudad) && (
                 <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
-                  <Phone className="w-3 h-3" /> {seller.contact}
+                  <Phone className="w-3 h-3" /> {[cliente.contacto, cliente.ciudad].filter(Boolean).join(' · ')}
                 </p>
               )}
               
@@ -71,7 +65,7 @@ export function ResellerCard({
                     <ShoppingCart className="w-3 h-3" />
                   </div>
                   <p className="text-lg font-bold">
-                    ${(seller.totalPurchased || 0).toLocaleString()}
+                    ${cliente.comprado.toLocaleString('es-CO')}
                   </p>
                   <p className="text-xs text-muted-foreground">Total comprado</p>
                 </div>
@@ -83,9 +77,9 @@ export function ResellerCard({
                     <Clock className="w-3 h-3" />
                   </div>
                   <p className={`text-lg font-bold ${hasPendingBalance ? 'text-amber-600' : ''}`}>
-                    ${(seller.pendingBalance || 0).toLocaleString()}
+                    ${cliente.porCobrar.toLocaleString('es-CO')}
                   </p>
-                  <p className="text-xs text-muted-foreground">Pendiente</p>
+                  <p className="text-xs text-muted-foreground">Por cobrar</p>
                 </div>
                 
                 <div className="text-center p-3 bg-muted/50 rounded-lg">
@@ -93,16 +87,16 @@ export function ResellerCard({
                     <DollarSign className="w-3 h-3" />
                   </div>
                   <p className="text-lg font-bold">
-                    {seller.salesCount || 0}
+                    {cliente.compras}
                   </p>
-                  <p className="text-xs text-muted-foreground">Ventas</p>
+                  <p className="text-xs text-muted-foreground">Compras</p>
                 </div>
               </div>
               
               {/* Last Sale */}
-              {seller.lastSaleDate && (
+              {cliente.ultimaCompra && (
                 <p className="text-xs text-muted-foreground mt-3">
-                  Última compra: {formatDistanceToNow(new Date(seller.lastSaleDate), { 
+                  Última compra: {formatDistanceToNow(new Date(cliente.ultimaCompra!), { 
                     addSuffix: true, 
                     locale: es 
                   })}
@@ -110,9 +104,9 @@ export function ResellerCard({
               )}
               
               {/* Notes */}
-              {seller.notes && (
+              {cliente.notas && (
                 <p className="text-sm text-muted-foreground mt-2 italic border-l-2 border-muted pl-2">
-                  {seller.notes}
+                  {cliente.notas}
                 </p>
               )}
             </div>
@@ -130,8 +124,10 @@ export function ResellerCard({
                 <Button variant="ghost" size="icon" onClick={onEdit}>
                   <Edit2 className="w-4 h-4" />
                 </Button>
-                <Button variant="ghost" size="icon" onClick={onDelete}>
-                  <Trash2 className="w-4 h-4 text-destructive" />
+                <Button variant="ghost" size="icon" onClick={onDelete}
+                  title={cliente.activo ? 'Marcar inactivo' : 'Reactivar'}
+                  aria-label={cliente.activo ? 'Marcar inactivo' : 'Reactivar'}>
+                  <Power className={`w-4 h-4 ${cliente.activo ? 'text-muted-foreground' : 'text-emerald-600'}`} />
                 </Button>
               </div>
             )}

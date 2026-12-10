@@ -261,13 +261,13 @@ export function ProductSpotlight({ keyProduct, className }: ProductSpotlightProp
               </Button>
 
               <Button
-                onClick={() => navigate('/sellers')}
+                onClick={() => navigate('/clientes')}
                 variant="ghost"
                 className="gap-2"
                 size="lg"
               >
                 <Users className="w-4 h-4" />
-                Enviar a Vendedores
+                Enviar a mayoristas
               </Button>
             </div>
           </div>

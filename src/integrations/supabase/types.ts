@@ -14,6 +14,51 @@ export type Database = {
   }
   public: {
     Tables: {
+      clientes: {
+        Row: {
+          activo: boolean
+          ciudad: string | null
+          company_id: string
+          contacto: string | null
+          created_at: string
+          documento: string | null
+          id: string
+          nombre: string
+          notas: string | null
+          origen_seller_id: string | null
+          tipo: string
+          updated_at: string
+        }
+        Insert: {
+          activo?: boolean
+          ciudad?: string | null
+          company_id: string
+          contacto?: string | null
+          created_at?: string
+          documento?: string | null
+          id?: string
+          nombre: string
+          notas?: string | null
+          origen_seller_id?: string | null
+          tipo?: string
+          updated_at?: string
+        }
+        Update: {
+          activo?: boolean
+          ciudad?: string | null
+          company_id?: string
+          contacto?: string | null
+          created_at?: string
+          documento?: string | null
+          id?: string
+          nombre?: string
+          notas?: string | null
+          origen_seller_id?: string | null
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       companies: {
         Row: {
           created_at: string
@@ -619,6 +664,7 @@ export type Database = {
           sale_type: Database["public"]["Enums"]["sale_type"]
           sales_channel: string | null
           seller_id: string | null
+          cliente_id: string | null
           status_updated_at: string | null
           total_amount: number
           unit_price: number
@@ -655,6 +701,7 @@ export type Database = {
           sale_type?: Database["public"]["Enums"]["sale_type"]
           sales_channel?: string | null
           seller_id?: string | null
+          cliente_id?: string | null
           status_updated_at?: string | null
           total_amount?: number
           unit_price?: number
@@ -691,6 +738,7 @@ export type Database = {
           sale_type?: Database["public"]["Enums"]["sale_type"]
           sales_channel?: string | null
           seller_id?: string | null
+          cliente_id?: string | null
           status_updated_at?: string | null
           total_amount?: number
           unit_price?: number

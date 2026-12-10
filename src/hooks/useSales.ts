@@ -8,7 +8,6 @@ import {
   OrderStatus,
   SalesChannel,
   OperationalStatus,
-  ResellerType,
   SaleType,
   SaleSource,
 } from "@/types";
@@ -68,7 +67,8 @@ export function useSales() {
           `
         *,
         product:products(*),
-        seller:sellers(*)
+        seller:sellers(*),
+        cliente:clientes(id, nombre, tipo)
       `,
         )
         .eq("company_id", companyId)
@@ -87,7 +87,7 @@ export function useSales() {
         (data || []).map((s) => ({
           id: s.id,
           // Tipo de venta - mapear desde DB
-          saleType: (s.sale_type as SaleType) || (s.seller_id ? "revendedor" : "directa"),
+          saleType: (s.sale_type as SaleType) || (s.cliente_id ? "revendedor" : "directa"),
           productId: s.product_id || "",
           product: s.product
             ? ({
@@ -120,12 +120,16 @@ export function useSales() {
                 id: s.seller.id,
                 name: s.seller.name,
                 contact: s.seller.contact || undefined,
-                type: (s.seller.type as ResellerType) || "revendedor",
+                type: (s.seller.type as Seller["type"]) || "asesor",
                 status: s.seller.status as Seller["status"],
                 notes: s.seller.notes || undefined,
                 createdAt: s.seller.created_at,
                 updatedAt: s.seller.updated_at,
               }
+            : undefined,
+          clienteId: s.cliente_id || undefined,
+          cliente: s.cliente
+            ? { id: s.cliente.id, nombre: s.cliente.nombre, tipo: s.cliente.tipo }
             : undefined,
           clientName: s.client_name || undefined,
           clientPhone: s.client_phone || undefined,
@@ -203,10 +207,10 @@ export function useSales() {
     }
 
     // Validaciones según tipo
-    if (sale.saleType === "revendedor" && !sale.sellerId) {
+    if (sale.saleType === "revendedor" && !sale.clienteId) {
       toast({
         title: "Error",
-        description: "Debes seleccionar un revendedor para ventas a revendedor",
+        description: "Debes seleccionar el mayorista o revendedor que compra",
         variant: "destructive",
       });
       return null;
@@ -266,7 +270,9 @@ export function useSales() {
       .insert({
         sale_type: sale.saleType,
         product_id: sale.productId,
-        seller_id: sale.saleType === "revendedor" ? sale.sellerId || null : null,
+        // seller_id = quién vendió (equipo); cliente_id = quién compró (mayorista)
+        seller_id: sale.sellerId || null,
+        cliente_id: sale.saleType === "revendedor" ? sale.clienteId || null : null,
         client_name: sale.clientName || null,
         client_phone: sale.clientPhone || null,
         sales_channel: sale.salesChannel || "whatsapp",
@@ -332,7 +338,8 @@ export function useSales() {
     const updateData: Record<string, unknown> = {};
 
     if (updates.productId !== undefined) updateData.product_id = updates.productId;
-    if (updates.sellerId !== undefined) updateData.seller_id = updates.sellerId;
+    if (updates.sellerId !== undefined) updateData.seller_id = updates.sellerId || null;
+    if (updates.clienteId !== undefined) updateData.cliente_id = updates.clienteId || null;
     if (updates.clientName !== undefined) updateData.client_name = updates.clientName;
     if (updates.clientPhone !== undefined) updateData.client_phone = updates.clientPhone;
     if (updates.salesChannel !== undefined) updateData.sales_channel = updates.salesChannel;
@@ -406,7 +413,8 @@ export function useSales() {
         updateData.reseller_price = saleType === "revendedor" ? (updates.resellerPrice ?? currentSale.resellerPrice ?? unitPrice) : null;
         updateData.final_price = fp || null;
         updateData.reseller_profit = resellerProfit;
-        updateData.seller_id = saleType === "revendedor" ? (updates.sellerId ?? currentSale.sellerId ?? null) : null;
+        // Nunca se borra quién vendió; el cliente mayorista solo aplica a ventas a revendedor.
+        if (saleType !== "revendedor") updateData.cliente_id = null;
       }
     }
 

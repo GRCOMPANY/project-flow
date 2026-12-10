@@ -4,6 +4,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { useSales, OPERATIONAL_STATUS_LABELS } from '@/hooks/useSales';
 import { useProducts } from '@/hooks/useProducts';
 import { useSellers } from '@/hooks/useSellers';
+import { useClientes } from '@/hooks/useClientes';
 import { useCreatives } from '@/hooks/useCreatives';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -120,6 +121,7 @@ export default function Sales() {
   const { sales, loading, addSale, updateSale, deleteSale, updateOperationalStatus, recalculateAllSales } = useSales();
   const { products } = useProducts();
   const { sellers } = useSellers();
+  const { clientes } = useClientes();
   const { creatives } = useCreatives();
   const { isAdmin } = useAuth();
   const { toast } = useToast();
@@ -147,7 +149,8 @@ export default function Sales() {
     if (!usaRevendedores && saleType === null) setSaleType('directa');
   }, [usaRevendedores, saleType]);
   const [productId, setProductId] = useState('');
-  const [resellerId, setResellerId] = useState('');
+  const [clienteId, setClienteId] = useState('');   // quién compró (mayorista)
+  const [vendedorId, setVendedorId] = useState(''); // quién vendió (equipo)
   const [quantity, setQuantity] = useState(1);
   const [resellerPrice, setResellerPrice] = useState(0);
   const [finalPrice, setFinalPrice] = useState(0);
@@ -302,7 +305,8 @@ export default function Sales() {
   const resetForm = () => {
     setSaleType(usaRevendedores ? null : 'directa');
     setProductId('');
-    setResellerId('');
+    setClienteId('');
+    setVendedorId('');
     setQuantity(1);
     setResellerPrice(0);
     setFinalPrice(0);
@@ -328,9 +332,10 @@ export default function Sales() {
 
   const openEditForm = (sale: Sale) => {
     setEditingSale(sale);
-    setSaleType(sale.saleType || (sale.sellerId ? 'revendedor' : 'directa'));
+    setSaleType(sale.saleType || (sale.clienteId ? 'revendedor' : 'directa'));
     setProductId(sale.productId);
-    setResellerId(sale.sellerId || '');
+    setClienteId(sale.clienteId || '');
+    setVendedorId(sale.sellerId || '');
     setQuantity(sale.quantity);
     setResellerPrice(sale.resellerPrice || sale.unitPrice);
     setFinalPrice(sale.finalPrice || 0);
@@ -365,7 +370,7 @@ export default function Sales() {
   const handleSaleTypeChange = (type: SaleType) => {
     setSaleType(type);
     if (type === 'directa') {
-      setResellerId('');
+      setClienteId('');
     }
     if (selectedProduct) {
       if (type === 'directa') {
@@ -384,7 +389,9 @@ export default function Sales() {
     const saleData = {
       saleType,
       productId,
-      sellerId: saleType === 'revendedor' ? (resellerId || undefined) : undefined,
+      // Al editar se manda '' para poder quitar el vendedor; al crear, undefined.
+      sellerId: vendedorId || (editingSale ? '' : undefined),
+      clienteId: saleType === 'revendedor' ? (clienteId || undefined) : undefined,
       quantity,
       unitPrice: saleType === 'directa' ? finalPrice : resellerPrice,
       totalAmount,
@@ -702,7 +709,7 @@ export default function Sales() {
               <CardContent className="pt-6">
                 <div className="flex items-center gap-2 mb-3">
                   <Users className="w-4 h-4 text-muted-foreground" />
-                  <span className="font-medium">Ventas a Revendedores</span>
+                  <span className="font-medium">Ventas a mayoristas</span>
                   <Badge variant="secondary">{stats.resellerCount}</Badge>
                 </div>
                 <div className="grid grid-cols-3 gap-4 text-sm">
@@ -900,9 +907,9 @@ export default function Sales() {
                 >
                   <div className="flex items-center gap-2 mb-1">
                     <Users className="w-5 h-5 text-primary" />
-                    <span className="font-semibold">Venta a revendedor</span>
+                    <span className="font-semibold">Venta a mayorista</span>
                   </div>
-                  <p className="text-xs text-muted-foreground">Mayorista • Venta por volumen</p>
+                  <p className="text-xs text-muted-foreground">Mayorista o revendedor • Precio por volumen</p>
                 </button>
               </div>
 
@@ -914,7 +921,7 @@ export default function Sales() {
                 }`}>
                   {saleType === 'directa' 
                     ? `💵 Esta venta genera ingreso directo para ${companyName ?? 'tu empresa'}`
-                    : `🤝 ${companyName ?? 'Tu empresa'} vende el producto al revendedor, no al cliente final`
+                    : `🤝 ${companyName ?? 'Tu empresa'} le vende al mayorista, que luego revende`
                   }
                 </div>
               )}
@@ -1053,6 +1060,28 @@ export default function Sales() {
               </div>
             )}
 
+            {/* QUIÉN VENDIÓ (equipo) — aplica a cualquier tipo de venta */}
+            {saleType && tieneModulo('vendedores') && sellers.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">
+                  🧑‍💼 ¿Quién vendió?
+                </h4>
+                <Select value={vendedorId || 'none'} onValueChange={(v) => setVendedorId(v === 'none' ? '' : v)}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Sin asignar" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sin asignar</SelectItem>
+                    {sellers
+                      .filter(s => s.status === 'activo' || s.id === vendedorId)
+                      .map((s) => (
+                        <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             {/* SECCIÓN CONDICIONAL: VENTA DIRECTA */}
             {saleType === 'directa' && (
               <div className="space-y-4">
@@ -1122,22 +1151,27 @@ export default function Sales() {
             {saleType === 'revendedor' && (
               <div className="space-y-4">
                 <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">
-                  👤 Revendedor <span className="text-destructive">*</span>
+                  🤝 Mayorista que compra <span className="text-destructive">*</span>
                 </h4>
                 
-                <Select value={resellerId || 'none'} onValueChange={(v) => setResellerId(v === 'none' ? '' : v)}>
+                <Select value={clienteId || 'none'} onValueChange={(v) => setClienteId(v === 'none' ? '' : v)}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar revendedor" />
+                    <SelectValue placeholder="Seleccionar mayorista" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none" disabled>Seleccionar...</SelectItem>
-                    {sellers.filter(s => s.status === 'activo').map((seller) => (
-                      <SelectItem key={seller.id} value={seller.id}>
-                        {seller.name}
-                      </SelectItem>
-                    ))}
+                    {clientes
+                      .filter(c => c.activo || c.id === clienteId)
+                      .map((c) => (
+                        <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
+                {clientes.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Aún no tienes mayoristas. Créalos en <button type="button" className="underline" onClick={() => navigate('/clientes')}>Mayoristas</button>.
+                  </p>
+                )}
 
                 <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wide pt-2">
                   💰 Precios
@@ -1176,7 +1210,7 @@ export default function Sales() {
                       <span>${productCost.toLocaleString()}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Precio revendedor:</span>
+                      <span className="text-muted-foreground">Precio mayorista:</span>
                       <span>${resellerPrice.toLocaleString()}</span>
                     </div>
                     <div className="border-t pt-2 mt-2">
@@ -1189,7 +1223,7 @@ export default function Sales() {
                     </div>
                     {finalPrice > 0 && (
                       <div className="flex justify-between text-xs text-muted-foreground pt-1">
-                        <span>Ganancia revendedor:</span>
+                        <span>Ganancia del mayorista:</span>
                         <span>${resellerProfitCalc.toLocaleString()}</span>
                       </div>
                     )}
@@ -1518,11 +1552,17 @@ function SaleCard({ sale, isAdmin, onEdit, onDelete, onPaymentToggle, onOrderSta
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              {/* Mostrar revendedor si aplica */}
-              {sale.saleType === 'revendedor' && sale.seller && (
+              {/* Quién compró (mayorista) */}
+              {sale.saleType === 'revendedor' && sale.cliente && (
                 <span className="flex items-center gap-1 text-foreground font-medium">
                   <Users className="w-3 h-3" />
-                  {sale.seller.name}
+                  {sale.cliente.nombre}
+                </span>
+              )}
+              {/* Quién vendió (equipo) */}
+              {sale.seller && (
+                <span className="flex items-center gap-1">
+                  🧑‍💼 {sale.seller.name}
                 </span>
               )}
               {sale.clientName && (
