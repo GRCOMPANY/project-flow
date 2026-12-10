@@ -364,8 +364,6 @@ function OrderModal({ productId, productName, unitPrice, quantity, waNumber, sto
 export default function ProductoDetalle() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { storeName, storeSlogan, logoUrl, instagram, waGenericUrl, waUrl, waNumber, get } =
-    useStoreConfig();
 
   const [qty, setQty] = useState(1);
   const [orderModalOpen, setOrderModalOpen] = useState(false);
@@ -441,19 +439,23 @@ export default function ProductoDetalle() {
     enabled: !!id,
   });
 
+  // Marca = la de la empresa dueña del producto, no la del visitante.
+  const { storeName, storeSlogan, logoUrl, instagram, waGenericUrl, waUrl, waNumber, get } =
+    useStoreConfig(product?.company_id ?? null);
+
   const { data: orderCompany } = useQuery({
     queryKey: ["producto-order-company", product?.company_id],
     queryFn: async () => {
       const { data, error } = await db
         .from("companies")
-        .select("id, wa_number")
+        .select("id, wa_number, slug")
         .eq("id", product!.company_id!)
         .maybeSingle();
       if (error) {
         console.error("producto: fallo la busqueda de la empresa del pedido", error);
         throw error;
       }
-      return (data as { id: string; wa_number: string | null } | null) ?? null;
+      return (data as { id: string; wa_number: string | null; slug: string | null } | null) ?? null;
     },
     enabled: !!product?.company_id,
     staleTime: 10 * 60 * 1000,
@@ -525,6 +527,9 @@ export default function ProductoDetalle() {
   const orderWaNumber = orderCompany?.wa_number ?? waNumber;
 
   /* ── Guards ── */
+  // Volver siempre a la tienda de la empresa dueña del producto, nunca a otra.
+  const storeHref = orderCompany?.slug ? `/tienda/${orderCompany.slug}` : "#";
+
   if (isLoading) return <LoadingSkeleton />;
 
   if (!product) {
@@ -533,7 +538,7 @@ export default function ProductoDetalle() {
         <Package className="w-16 h-16 text-gray-200" />
         <p className="font-bold text-xl text-gray-900">Producto no encontrado</p>
         <button
-          onClick={() => navigate("/tienda")}
+          onClick={() => navigate(-1)}
           className="text-sm font-semibold text-[#C1272D] hover:underline"
         >
           ← Volver a la tienda
@@ -562,7 +567,7 @@ export default function ProductoDetalle() {
             >
               <ArrowLeft className="w-4 h-4 text-gray-600" />
             </button>
-            <a href="/tienda" className="flex items-center gap-2.5">
+            <a href={storeHref} className="flex items-center gap-2.5">
               {logoUrl ? (
                 <img src={logoUrl} alt={storeName} className="h-8 object-contain" />
               ) : (

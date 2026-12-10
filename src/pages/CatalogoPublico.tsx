@@ -184,7 +184,6 @@ const MidBanner = ({ waHref }: { waHref: string }) => (
 /* ── Main ── */
 export default function CatalogoPublico() {
   const navigate = useNavigate();
-  const { waNumber, waConfigured, storeName, logoUrl, waGenericUrl, waUrl } = useStoreConfig();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("Todos");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
@@ -213,6 +212,9 @@ export default function CatalogoPublico() {
     },
     staleTime: 10 * 60 * 1000,
   });
+
+  // Marca del catálogo = la de la empresa dueña del catálogo, no la del visitante.
+  const { waNumber, waConfigured, storeName, logoUrl, waGenericUrl, waUrl } = useStoreConfig(storeCompany?.id ?? null);
 
   const { data: products, isLoading: productsLoading } = useQuery({
     queryKey: ["catalogo-publico", storeCompany?.id ?? null],

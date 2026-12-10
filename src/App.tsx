@@ -7,6 +7,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AdminRoute } from "@/components/AdminRoute";
 import { SuperAdminRoute } from "@/components/SuperAdminRoute";
+import { ModuloGate } from "@/components/ModuloGate";
 import CommandCenter from "./pages/CommandCenter";
 import Auth from "./pages/Auth";
 import LandingPage from "./pages/LandingPage";
@@ -44,16 +45,16 @@ const App = () => (
             <Route path="/tienda/:slug" element={<TiendaPublica />} />
             <Route path="/producto/:id" element={<ProductoDetalle />} />
             <Route path="/" element={<ProtectedRoute><CommandCenter /></ProtectedRoute>} />
-            <Route path="/products" element={<ProtectedRoute><Products /></ProtectedRoute>} />
-            <Route path="/products/:id" element={<ProtectedRoute><ProductDetail /></ProtectedRoute>} />
-            <Route path="/creatives" element={<ProtectedRoute><Creatives /></ProtectedRoute>} />
-            <Route path="/sellers" element={<ProtectedRoute><Sellers /></ProtectedRoute>} />
-            <Route path="/sales" element={<ProtectedRoute><Sales /></ProtectedRoute>} />
-            <Route path="/tasks" element={<ProtectedRoute><Tasks /></ProtectedRoute>} />
+            <Route path="/products" element={<ProtectedRoute><ModuloGate modulo="productos"><Products /></ModuloGate></ProtectedRoute>} />
+            <Route path="/products/:id" element={<ProtectedRoute><ModuloGate modulo="productos"><ProductDetail /></ModuloGate></ProtectedRoute>} />
+            <Route path="/creatives" element={<ProtectedRoute><ModuloGate modulo="creativos"><Creatives /></ModuloGate></ProtectedRoute>} />
+            <Route path="/sellers" element={<ProtectedRoute><ModuloGate modulo="vendedores"><Sellers /></ModuloGate></ProtectedRoute>} />
+            <Route path="/sales" element={<ProtectedRoute><ModuloGate modulo="ventas"><Sales /></ModuloGate></ProtectedRoute>} />
+            <Route path="/tasks" element={<ProtectedRoute><ModuloGate modulo="tareas"><Tasks /></ModuloGate></ProtectedRoute>} />
             {/* Admin-only routes */}
-            <Route path="/suppliers" element={<AdminRoute><Suppliers /></AdminRoute>} />
-            <Route path="/ai" element={<AdminRoute><AI /></AdminRoute>} />
-            <Route path="/tienda-config" element={<AdminRoute><TiendaConfig /></AdminRoute>} />
+            <Route path="/suppliers" element={<AdminRoute><ModuloGate modulo="proveedores"><Suppliers /></ModuloGate></AdminRoute>} />
+            <Route path="/ai" element={<AdminRoute><ModuloGate modulo="ia"><AI /></ModuloGate></AdminRoute>} />
+            <Route path="/tienda-config" element={<AdminRoute><ModuloGate modulo="tienda"><TiendaConfig /></ModuloGate></AdminRoute>} />
             <Route path="/superadmin" element={<SuperAdminRoute><SuperAdmin /></SuperAdminRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>

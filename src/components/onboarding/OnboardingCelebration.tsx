@@ -21,8 +21,8 @@ export function OnboardingCelebration({ onClose }: Props) {
   const { steps } = useOnboarding();
   const completedLabels = STEP_LABELS.filter(s => steps[s.key]).map(s => s.label);
   const storeUrl = slug
-    ? `grc.app/tienda/${slug}`
-    : 'grc.app/tienda/mi-tienda';
+    ? `${window.location.host}/tienda/${slug}`
+    : `${window.location.host}/tienda/mi-tienda`;
 
   const handleClose = () => {
     onClose();

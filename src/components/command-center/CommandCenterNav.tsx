@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRealtimeOrders } from '@/hooks/useRealtimeOrders';
 import { useOnboarding } from '@/hooks/useOnboarding';
+import { useCompany, type Modulo } from '@/hooks/useCompany';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { OnboardingProgressBar } from '@/components/onboarding/OnboardingProgressBar';
 import {
@@ -24,16 +25,17 @@ interface NavItem {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   adminOnly?: boolean;
+  modulo?: Modulo;
 }
 
 const NAV_ITEMS: NavItem[] = [
   { path: '/', label: 'Centro', icon: LayoutDashboard },
-  { path: '/products', label: 'Productos', icon: Package },
-  { path: '/creatives', label: 'Creativos', icon: Image },
-  { path: '/sales', label: 'Ventas', icon: ShoppingCart },
-  { path: '/tasks', label: 'Tareas', icon: ListTodo },
-  { path: '/sellers', label: 'Vendedores', icon: Users },
-  { path: '/tienda-config', label: 'Tienda', icon: Store, adminOnly: true },
+  { path: '/products', label: 'Productos', icon: Package, modulo: 'productos' },
+  { path: '/creatives', label: 'Creativos', icon: Image, modulo: 'creativos' },
+  { path: '/sales', label: 'Ventas', icon: ShoppingCart, modulo: 'ventas' },
+  { path: '/tasks', label: 'Tareas', icon: ListTodo, modulo: 'tareas' },
+  { path: '/sellers', label: 'Vendedores', icon: Users, modulo: 'vendedores' },
+  { path: '/tienda-config', label: 'Tienda', icon: Store, adminOnly: true, modulo: 'tienda' },
 ];
 
 // Nav items whose step should show a dot during onboarding
@@ -58,7 +60,27 @@ export function CommandCenterNav() {
   const getInitials = (name: string) =>
     name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
 
-  const visibleItems = NAV_ITEMS.filter(item => !item.adminOnly || isAdmin);
+  const { name: companyName, logoUrl: companyLogo, tieneModulo } = useCompany();
+  const visibleItems = NAV_ITEMS.filter(
+    item => (!item.adminOnly || isAdmin) && (!item.modulo || tieneModulo(item.modulo)),
+  );
+
+  // Marca de la empresa del usuario, no de GRC. La plataforma (GRC AI OS) solo
+  // aparece en el login.
+  const BrandMark = () => (
+    <>
+      {companyLogo ? (
+        <img src={companyLogo} alt={companyName ?? ''} style={{ width: '34px', height: '34px', borderRadius: '9px', objectFit: 'cover', flexShrink: 0 }} />
+      ) : (
+        <div style={{ width: '34px', height: '34px', borderRadius: '9px', background: '#C1272D', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'white', fontWeight: 800, fontSize: '15px' }}>
+          {companyName ? companyName.charAt(0).toUpperCase() : <Zap style={{ width: '16px', height: '16px', color: 'white' }} />}
+        </div>
+      )}
+      <span style={{ fontSize: '16px', fontWeight: 700, color: 'white', letterSpacing: '-0.3px', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {companyName ?? ''}
+      </span>
+    </>
+  );
 
   return (
     <>
@@ -68,13 +90,7 @@ export function CommandCenterNav() {
 
             {/* Logo */}
             <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none', flexShrink: 0 }}>
-              <div style={{ width: '34px', height: '34px', borderRadius: '9px', background: '#C1272D', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Zap style={{ width: '16px', height: '16px', color: 'white' }} />
-              </div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
-                <span style={{ fontSize: '17px', fontWeight: 700, color: 'white', letterSpacing: '-0.3px' }}>GRC</span>
-                <span style={{ fontSize: '11px', color: '#666', fontWeight: 500 }}>AI OS</span>
-              </div>
+              <BrandMark />
             </Link>
 
             {/* Desktop nav links */}
@@ -197,13 +213,7 @@ export function CommandCenterNav() {
           {/* Top bar: logo + close */}
           <div style={{ height: '64px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px', borderBottom: '1px solid #1f1f1f', flexShrink: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <div style={{ width: '34px', height: '34px', borderRadius: '9px', background: '#C1272D', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Zap style={{ width: '16px', height: '16px', color: 'white' }} />
-              </div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
-                <span style={{ fontSize: '17px', fontWeight: 700, color: 'white', letterSpacing: '-0.3px' }}>GRC</span>
-                <span style={{ fontSize: '11px', color: '#666', fontWeight: 500 }}>AI OS</span>
-              </div>
+              <BrandMark />
             </div>
             <button
               onClick={() => setMobileOpen(false)}

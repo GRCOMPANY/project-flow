@@ -1,3 +1,4 @@
+import { fetchAll } from "@/lib/fetchAll";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -60,17 +61,20 @@ export function useSales() {
   const fetchSales = async () => {
     if (!companyId) { setLoading(false); return; }
     setLoading(true);
-    const { data, error } = await supabase
-      .from("sales")
-      .select(
-        `
+    const { data, error } = await fetchAll(() =>
+      supabase
+        .from("sales")
+        .select(
+          `
         *,
         product:products(*),
         seller:sellers(*)
       `,
-      )
-      .eq("company_id", companyId)
-      .order("sale_date", { ascending: false });
+        )
+        .eq("company_id", companyId)
+        .order("sale_date", { ascending: false })
+        .order("id", { ascending: true }),
+    );
 
     if (error) {
       toast({
