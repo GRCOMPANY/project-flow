@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
 import { useCompany } from '@/hooks/useCompany';
+import { useAniosVentas } from '@/hooks/useSales';
 
 const MONTH_NAMES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -218,11 +219,7 @@ export function MetricsDashboard({ sales, className }: MetricsDashboardProps) {
   const [selectedMonth, setSelectedMonth] = useState(hoyM - 1);
   const [selectedYear, setSelectedYear] = useState(hoyY);
 
-  const availableYears = useMemo(() => {
-    const years = new Set(sales.map(s => Number(diaBogota(s.saleDate).slice(0, 4))));
-    years.add(hoyY);
-    return Array.from(years).sort((a, b) => b - a);
-  }, [sales, hoyY]);
+  const availableYears = useAniosVentas();
 
   const isCurrentMonth = selectedMonth === hoyM - 1 && selectedYear === hoyY;
 

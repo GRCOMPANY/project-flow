@@ -8,27 +8,38 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AdminRoute } from "@/components/AdminRoute";
 import { SuperAdminRoute } from "@/components/SuperAdminRoute";
 import { ModuloGate } from "@/components/ModuloGate";
-import CommandCenter from "./pages/CommandCenter";
-import Auth from "./pages/Auth";
-import LandingPage from "./pages/LandingPage";
-import Products from "./pages/Products";
-import ProductDetail from "./pages/ProductDetail";
-import Creatives from "./pages/Creatives";
-import Suppliers from "./pages/Suppliers";
-import Sellers from "./pages/Sellers";
-import Clientes from "./pages/Clientes";
-import Sales from "./pages/Sales";
-import AI from "./pages/AI";
-import Tasks from "./pages/Tasks";
-import NotFound from "./pages/NotFound";
-import CatalogoPublico from "./pages/CatalogoPublico";
-import TiendaPublica from "./pages/TiendaPublica";
-import ProductoDetalle from "./pages/ProductoDetalle";
-import TiendaConfig from "./pages/TiendaConfig";
-import Registro from "./pages/Registro";
-import SuperAdmin from "./pages/SuperAdmin";
+import { lazy, Suspense } from "react";
 
-const queryClient = new QueryClient();
+// Cada pantalla se descarga cuando alguien entra a ella (antes: un solo archivo de 1,5 MB con todo).
+const CommandCenter = lazy(() => import("./pages/CommandCenter"));
+const Auth = lazy(() => import("./pages/Auth"));
+const LandingPage = lazy(() => import("./pages/LandingPage"));
+const Products = lazy(() => import("./pages/Products"));
+const ProductDetail = lazy(() => import("./pages/ProductDetail"));
+const Creatives = lazy(() => import("./pages/Creatives"));
+const Suppliers = lazy(() => import("./pages/Suppliers"));
+const Sellers = lazy(() => import("./pages/Sellers"));
+const Clientes = lazy(() => import("./pages/Clientes"));
+const Sales = lazy(() => import("./pages/Sales"));
+const AI = lazy(() => import("./pages/AI"));
+const Tasks = lazy(() => import("./pages/Tasks"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const CatalogoPublico = lazy(() => import("./pages/CatalogoPublico"));
+const TiendaPublica = lazy(() => import("./pages/TiendaPublica"));
+const ProductoDetalle = lazy(() => import("./pages/ProductoDetalle"));
+const TiendaConfig = lazy(() => import("./pages/TiendaConfig"));
+const Registro = lazy(() => import("./pages/Registro"));
+const SuperAdmin = lazy(() => import("./pages/SuperAdmin"));
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { refetchOnWindowFocus: false } },
+});
+
+const Cargando = () => (
+  <div className="min-h-screen bg-background flex items-center justify-center">
+    <div className="animate-pulse text-muted-foreground">Cargando...</div>
+  </div>
+);
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -37,6 +48,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <Suspense fallback={<Cargando />}>
           <Routes>
             <Route path="/landing" element={<LandingPage />} />
             <Route path="/auth" element={<Auth />} />
@@ -60,6 +72,7 @@ const App = () => (
             <Route path="/superadmin" element={<SuperAdminRoute><SuperAdmin /></SuperAdminRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

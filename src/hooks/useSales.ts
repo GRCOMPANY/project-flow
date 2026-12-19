@@ -1,5 +1,5 @@
 import { fetchAll } from "@/lib/fetchAll";
-import { useState, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Sale,
@@ -51,40 +51,38 @@ interface SaleInput extends Omit<
   partnerProfitAmount?: number;
 }
 
-export function useSales() {
-  const [sales, setSales] = useState<Sale[]>([]);
-  const [loading, setLoading] = useState(true);
-  const { toast } = useToast();
-  const { companyId, loading: companyLoading } = useCompany();
+/**
+ * Qué ventas pide cada pantalla. Antes TODAS las pantallas bajaban el historial
+ * completo (6.190 líneas de Ébano ≈ 12 MB) cada vez que se abrían.
+ *  - reciente: últimos 90 días + todo lo pendiente de cobro (Inicio, Productos, IA, Tareas)
+ *  - rango:    un periodo exacto (la pantalla Ventas pide solo el mes que muestra)
+ *  - producto: todo el historial de UN producto (detalle de producto)
+ * Las métricas del mes salen del servidor (metricas_ventas), no de esta lista.
+ */
+export type AlcanceVentas =
+  | { tipo: "reciente" }
+  | { tipo: "rango"; desde: string; hasta: string }
+  | { tipo: "producto"; productId: string };
 
-  const fetchSales = async () => {
-    if (!companyId) { setLoading(false); return; }
-    setLoading(true);
-    const { data, error } = await fetchAll(() =>
-      supabase
-        .from("sales")
-        .select(
-          `
-        *,
-        product:products(*),
-        seller:sellers(*),
-        cliente:clientes(id, nombre, tipo)
-      `,
-        )
-        .eq("company_id", companyId)
-        .order("sale_date", { ascending: false })
-        .order("id", { ascending: true }),
-    );
+export const DIAS_RECIENTES = 90;
 
-    if (error) {
-      toast({
-        title: "Error",
-        description: "No se pudieron cargar las ventas",
-        variant: "destructive",
-      });
-    } else {
-      setSales(
-        (data || []).map((s) => ({
+// Solo los campos que la app usa; antes se pedía la ficha completa (*) del producto y del vendedor.
+const SELECT_VENTAS = `
+  *,
+  product:products(id, name, price, store_name, image_url, status, category, supplier_price, wholesale_price, suggested_price, is_featured, auto_promote, main_channel, delivery_type, created_at, updated_at),
+  seller:sellers(id, name, contact, type, status),
+  cliente:clientes(id, nombre, tipo)
+`;
+
+function claveAlcance(a: AlcanceVentas): string {
+  if (a.tipo === "rango") return `rango:${a.desde}:${a.hasta}`;
+  if (a.tipo === "producto") return `producto:${a.productId}`;
+  return "reciente";
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapSale(s: any): Sale {
+  return {
           id: s.id,
           // Tipo de venta - mapear desde DB
           saleType: (s.sale_type as SaleType) || (s.cliente_id ? "revendedor" : "directa"),
@@ -162,10 +160,52 @@ export function useSales() {
           partnerPercentage: Number((s as any).partner_percentage) || 0,
           myProfitAmount: Number((s as any).my_profit_amount) || 0,
           partnerProfitAmount: Number((s as any).partner_profit_amount) || 0,
-        })),
-      );
+        };
+}
+
+async function pedirVentas(companyId: string, alcance: AlcanceVentas): Promise<Sale[]> {
+  const { data, error } = await fetchAll(() => {
+    let q = supabase.from("sales").select(SELECT_VENTAS).eq("company_id", companyId);
+    if (alcance.tipo === "rango") {
+      q = q.gte("sale_date", alcance.desde).lt("sale_date", alcance.hasta);
+    } else if (alcance.tipo === "producto") {
+      q = q.eq("product_id", alcance.productId);
+    } else {
+      const desde = new Date(Date.now() - DIAS_RECIENTES * 86_400_000).toISOString();
+      q = q.or(`sale_date.gte."${desde}",payment_status.eq.pendiente`);
     }
-    setLoading(false);
+    return q.order("sale_date", { ascending: false }).order("id", { ascending: true });
+  });
+  if (error) throw error;
+  return (data || []).map(mapSale);
+}
+
+export function useSales(alcance: AlcanceVentas = { tipo: "reciente" }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const { companyId, loading: companyLoading } = useCompany();
+
+  const query = useQuery({
+    queryKey: ["sales", companyId, claveAlcance(alcance)],
+    enabled: !!companyId,
+    staleTime: 2 * 60 * 1000,
+    queryFn: async () => {
+      try {
+        return await pedirVentas(companyId!, alcance);
+      } catch (e) {
+        toast({ title: "Error", description: "No se pudieron cargar las ventas", variant: "destructive" });
+        throw e;
+      }
+    },
+  });
+
+  const sales = query.data ?? [];
+  const loading = companyLoading || (!!companyId && query.isLoading);
+
+  // Después de crear/editar/borrar: se refrescan todas las listas de ventas de la empresa.
+  const fetchSales = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["sales", companyId] });
+    await queryClient.invalidateQueries({ queryKey: ["metricas-ventas", companyId] });
   };
 
   // Helper: Obtener producto para congelado financiero
@@ -190,10 +230,6 @@ export function useSales() {
       updatedAt: data.updated_at,
     } as Product;
   };
-
-  useEffect(() => {
-    if (!companyLoading) fetchSales();
-  }, [companyId, companyLoading]);
 
   const addSale = async (sale: SaleInput) => {
     // Validación obligatoria: tipo de venta
@@ -509,7 +545,7 @@ export function useSales() {
       return false;
     }
 
-    setSales((prev) => prev.filter((s) => s.id !== id));
+    fetchSales();
     toast({ title: "Venta eliminada" });
     return true;
   };
@@ -546,5 +582,38 @@ export function useSales() {
     updateOperationalStatus,
     recalculateAllSales,
     refetch: fetchSales,
+  };
+}
+
+/** Años con ventas (del primer registro a hoy), sin bajar el historial: una sola fila. */
+export function useAniosVentas(): number[] {
+  const { companyId } = useCompany();
+  const hoyY = new Date().getFullYear();
+  const { data: primerAnio } = useQuery({
+    queryKey: ["sales-primer-anio", companyId],
+    enabled: !!companyId,
+    staleTime: 30 * 60 * 1000,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("sales")
+        .select("sale_date")
+        .eq("company_id", companyId!)
+        .order("sale_date", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      return data?.sale_date ? new Date(data.sale_date).getFullYear() : hoyY;
+    },
+  });
+  const desde = Math.min(primerAnio ?? hoyY, hoyY);
+  return Array.from({ length: hoyY - desde + 1 }, (_, i) => hoyY - i);
+}
+
+/** Rango de un mes en hora de Colombia, listo para filtrar sale_date en el servidor. */
+export function rangoMes(anio: number, mes0: number): { desde: string; hasta: string } {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const sig = mes0 === 11 ? { a: anio + 1, m: 0 } : { a: anio, m: mes0 + 1 };
+  return {
+    desde: `${anio}-${pad(mes0 + 1)}-01T00:00:00-05:00`,
+    hasta: `${sig.a}-${pad(sig.m + 1)}-01T00:00:00-05:00`,
   };
 }
