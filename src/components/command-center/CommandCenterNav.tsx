@@ -17,7 +17,7 @@ import {
   ListTodo,
   Store,
   Menu,
-  X, Handshake } from 'lucide-react';
+  X, Handshake, Receipt, FileText, Boxes } from 'lucide-react';
 
 interface NavItem {
   path: string;
@@ -29,6 +29,9 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { path: '/', label: 'Centro', icon: LayoutDashboard },
+  { path: '/facturar', label: 'Facturar', icon: Receipt, modulo: 'inventario' },
+  { path: '/facturas', label: 'Facturas', icon: FileText, modulo: 'inventario' },
+  { path: '/inventario', label: 'Inventario', icon: Boxes, modulo: 'inventario' },
   { path: '/products', label: 'Productos', icon: Package, modulo: 'productos' },
   { path: '/creatives', label: 'Creativos', icon: Image, modulo: 'creativos' },
   { path: '/sales', label: 'Ventas', icon: ShoppingCart, modulo: 'ventas' },
@@ -72,11 +75,11 @@ export function CommandCenterNav() {
       {companyLogo ? (
         <img src={companyLogo} alt={companyName ?? ''} style={{ width: '34px', height: '34px', borderRadius: '9px', objectFit: 'cover', flexShrink: 0 }} />
       ) : (
-        <div style={{ width: '34px', height: '34px', borderRadius: '9px', background: '#C1272D', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'white', fontWeight: 800, fontSize: '15px' }}>
+        <div style={{ width: '34px', height: '34px', borderRadius: '9px', background: '#1C1917', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'white', fontWeight: 800, fontSize: '15px' }}>
           {companyName ? companyName.charAt(0).toUpperCase() : <Zap style={{ width: '16px', height: '16px', color: 'white' }} />}
         </div>
       )}
-      <span style={{ fontSize: '16px', fontWeight: 700, color: 'white', letterSpacing: '-0.3px', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <span style={{ fontSize: '16px', fontWeight: 700, color: '#1C1917', letterSpacing: '-0.3px', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {companyName ?? ''}
       </span>
     </>
@@ -84,7 +87,7 @@ export function CommandCenterNav() {
 
   return (
     <>
-      <nav style={{ background: '#111111', borderBottom: '1px solid #1f1f1f', position: 'sticky', top: 0, zIndex: 50 }}>
+      <nav style={{ background: '#FFFFFF', borderBottom: '1px solid #ECE7DF', position: 'sticky', top: 0, zIndex: 50 }}>
         <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '0 16px' }}>
           <div style={{ height: '64px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
 
@@ -112,22 +115,22 @@ export function CommandCenterNav() {
                       borderRadius: '8px',
                       fontSize: '13px',
                       fontWeight: isActive ? 600 : 500,
-                      color: isActive ? '#C1272D' : '#aaa',
+                      color: isActive ? '#1C1917' : '#6B6459',
                       textDecoration: 'none',
                       whiteSpace: 'nowrap',
                       transition: 'color 0.15s, background 0.15s',
-                      background: isActive ? 'rgba(193,39,45,0.08)' : 'transparent',
+                      background: isActive ? '#F3EFE7' : 'transparent',
                       position: 'relative',
                     }}
                     onMouseEnter={e => {
                       if (!isActive) {
-                        (e.currentTarget as HTMLElement).style.color = '#C1272D';
-                        (e.currentTarget as HTMLElement).style.background = 'rgba(193,39,45,0.06)';
+                        (e.currentTarget as HTMLElement).style.color = '#1C1917';
+                        (e.currentTarget as HTMLElement).style.background = '#F3EFE7';
                       }
                     }}
                     onMouseLeave={e => {
                       if (!isActive) {
-                        (e.currentTarget as HTMLElement).style.color = '#aaa';
+                        (e.currentTarget as HTMLElement).style.color = '#6B6459';
                         (e.currentTarget as HTMLElement).style.background = 'transparent';
                       }
                     }}
@@ -135,7 +138,7 @@ export function CommandCenterNav() {
                     <span style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                       <Icon className="w-4 h-4" />
                       {showBadge && (
-                        <span style={{ position: 'absolute', top: '-6px', right: '-6px', background: '#C1272D', color: 'white', borderRadius: '999px', fontSize: '9px', fontWeight: 700, minWidth: '14px', height: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 3px', border: '1.5px solid #111' }}>
+                        <span style={{ position: 'absolute', top: '-6px', right: '-6px', background: '#1C1917', color: 'white', borderRadius: '999px', fontSize: '9px', fontWeight: 700, minWidth: '14px', height: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 3px', border: '1.5px solid #fff' }}>
                           {newOrderCount > 9 ? '9+' : newOrderCount}
                         </span>
                       )}
@@ -145,7 +148,7 @@ export function CommandCenterNav() {
                     </span>
                     <span>{label}</span>
                     {isActive && (
-                      <span style={{ position: 'absolute', bottom: 0, left: '14px', right: '14px', height: '2px', background: '#C1272D', borderRadius: '2px' }} />
+                      <span style={{ position: 'absolute', bottom: 0, left: '14px', right: '14px', height: '2px', background: '#1C1917', borderRadius: '2px' }} />
                     )}
                   </Link>
                 );
@@ -159,15 +162,15 @@ export function CommandCenterNav() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }} className="hidden md:flex">
                 <Avatar style={{ height: '34px', width: '34px' }}>
                   <AvatarImage src={profile?.avatarUrl} />
-                  <AvatarFallback style={{ background: '#C1272D', color: 'white', fontSize: '12px', fontWeight: 700 }}>
+                  <AvatarFallback style={{ background: '#1C1917', color: 'white', fontSize: '12px', fontWeight: 700 }}>
                     {profile ? getInitials(profile.fullName) : '?'}
                   </AvatarFallback>
                 </Avatar>
                 <div className="hidden xl:block">
-                  <p style={{ fontSize: '13px', fontWeight: 600, color: 'white', lineHeight: 1, marginBottom: '4px' }}>
+                  <p style={{ fontSize: '13px', fontWeight: 600, color: '#1C1917', lineHeight: 1, marginBottom: '4px' }}>
                     {profile?.fullName?.split(' ')[0]}
                   </p>
-                  <span style={{ fontSize: '10px', fontWeight: 600, color: role === 'admin' ? '#C1272D' : '#888', background: role === 'admin' ? 'rgba(193,39,45,0.12)' : 'rgba(255,255,255,0.06)', padding: '2px 6px', borderRadius: '4px' }}>
+                  <span style={{ fontSize: '10px', fontWeight: 600, color: role === 'admin' ? '#1C1917' : '#888', background: role === 'admin' ? '#F3EFE7' : '#F3EFE7', padding: '2px 6px', borderRadius: '4px' }}>
                     {role === 'admin' ? '👑 Admin' : '👤 Colaborador'}
                   </span>
                 </div>
@@ -175,7 +178,7 @@ export function CommandCenterNav() {
                   onClick={signOut}
                   title="Cerrar sesión"
                   style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#666', padding: '6px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'color 0.15s' }}
-                  onMouseEnter={e => (e.currentTarget.style.color = '#C1272D')}
+                  onMouseEnter={e => (e.currentTarget.style.color = '#1C1917')}
                   onMouseLeave={e => (e.currentTarget.style.color = '#666')}
                 >
                   <LogOut style={{ width: '17px', height: '17px' }} />
@@ -185,7 +188,7 @@ export function CommandCenterNav() {
               {/* Hamburger — mobile only */}
               <button
                 onClick={() => setMobileOpen(o => !o)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa', padding: '6px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B6459', padding: '6px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 className="md:hidden"
               >
                 <Menu style={{ width: '24px', height: '24px' }} />
@@ -204,20 +207,20 @@ export function CommandCenterNav() {
           style={{
             position: 'fixed',
             inset: 0,
-            background: '#111111',
+            background: '#FFFFFF',
             zIndex: 100,
             display: 'flex',
             flexDirection: 'column',
           }}
         >
           {/* Top bar: logo + close */}
-          <div style={{ height: '64px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px', borderBottom: '1px solid #1f1f1f', flexShrink: 0 }}>
+          <div style={{ height: '64px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px', borderBottom: '1px solid #ECE7DF', flexShrink: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <BrandMark />
             </div>
             <button
               onClick={() => setMobileOpen(false)}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa', padding: '8px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B6459', padding: '8px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             >
               <X style={{ width: '24px', height: '24px' }} />
             </button>
@@ -240,18 +243,18 @@ export function CommandCenterNav() {
                     height: '48px',
                     padding: '0 20px',
                     textDecoration: 'none',
-                    color: isActive ? '#C1272D' : '#ccc',
+                    color: isActive ? '#1C1917' : '#3F3A33',
                     fontWeight: isActive ? 600 : 400,
                     fontSize: '16px',
-                    borderLeft: isActive ? '3px solid #C1272D' : '3px solid transparent',
-                    background: isActive ? 'rgba(193,39,45,0.06)' : 'transparent',
-                    borderBottom: idx < visibleItems.length - 1 ? '1px solid #1a1a1a' : 'none',
+                    borderLeft: isActive ? '3px solid #1C1917' : '3px solid transparent',
+                    background: isActive ? '#F3EFE7' : 'transparent',
+                    borderBottom: idx < visibleItems.length - 1 ? '1px solid #ECE7DF' : 'none',
                   }}
                 >
                   <span style={{ position: 'relative', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                     <Icon className="w-5 h-5" />
                     {showBadge && (
-                      <span style={{ position: 'absolute', top: '-5px', right: '-7px', background: '#C1272D', color: 'white', borderRadius: '999px', fontSize: '9px', fontWeight: 700, minWidth: '15px', height: '15px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 3px', border: '1.5px solid #111' }}>
+                      <span style={{ position: 'absolute', top: '-5px', right: '-7px', background: '#1C1917', color: 'white', borderRadius: '999px', fontSize: '9px', fontWeight: 700, minWidth: '15px', height: '15px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 3px', border: '1.5px solid #fff' }}>
                         {newOrderCount > 9 ? '9+' : newOrderCount}
                       </span>
                     )}
@@ -263,17 +266,17 @@ export function CommandCenterNav() {
           </div>
 
           {/* User + logout at bottom */}
-          <div style={{ borderTop: '1px solid #1f1f1f', padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
+          <div style={{ borderTop: '1px solid #ECE7DF', padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <Avatar style={{ height: '38px', width: '38px' }}>
                 <AvatarImage src={profile?.avatarUrl} />
-                <AvatarFallback style={{ background: '#C1272D', color: 'white', fontSize: '13px', fontWeight: 700 }}>
+                <AvatarFallback style={{ background: '#1C1917', color: 'white', fontSize: '13px', fontWeight: 700 }}>
                   {profile ? getInitials(profile.fullName) : '?'}
                 </AvatarFallback>
               </Avatar>
               <div>
                 <p style={{ fontSize: '14px', fontWeight: 600, color: 'white', margin: 0, lineHeight: 1.2 }}>{profile?.fullName}</p>
-                <span style={{ fontSize: '11px', color: role === 'admin' ? '#C1272D' : '#888' }}>
+                <span style={{ fontSize: '11px', color: role === 'admin' ? '#1C1917' : '#888' }}>
                   {role === 'admin' ? '👑 Admin' : '👤 Colaborador'}
                 </span>
               </div>

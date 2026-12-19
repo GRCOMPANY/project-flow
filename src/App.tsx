@@ -23,6 +23,9 @@ const Suppliers = lazy(() => import("./pages/Suppliers"));
 const Sellers = lazy(() => import("./pages/Sellers"));
 const Clientes = lazy(() => import("./pages/Clientes"));
 const Sales = lazy(() => import("./pages/Sales"));
+const Facturar = lazy(() => import("./pages/Facturar"));
+const Facturas = lazy(() => import("./pages/Facturas"));
+const Inventario = lazy(() => import("./pages/Inventario"));
 const AI = lazy(() => import("./pages/AI"));
 const Tasks = lazy(() => import("./pages/Tasks"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -65,6 +68,9 @@ const App = () => (
             <Route path="/creatives" element={<ProtectedRoute><ModuloGate modulo="creativos"><Creatives /></ModuloGate></ProtectedRoute>} />
             <Route path="/sellers" element={<ProtectedRoute><ModuloGate modulo="vendedores"><Sellers /></ModuloGate></ProtectedRoute>} />
             <Route path="/clientes" element={<ProtectedRoute><ModuloGate modulo="revendedores"><Clientes /></ModuloGate></ProtectedRoute>} />
+            <Route path="/facturar" element={<ProtectedRoute><ModuloGate modulo="inventario"><Facturar /></ModuloGate></ProtectedRoute>} />
+            <Route path="/facturas" element={<ProtectedRoute><ModuloGate modulo="inventario"><Facturas /></ModuloGate></ProtectedRoute>} />
+            <Route path="/inventario" element={<ProtectedRoute><ModuloGate modulo="inventario"><Inventario /></ModuloGate></ProtectedRoute>} />
             <Route path="/sales" element={<ProtectedRoute><ModuloGate modulo="ventas"><Sales /></ModuloGate></ProtectedRoute>} />
             <Route path="/tasks" element={<ProtectedRoute><ModuloGate modulo="tareas"><Tasks /></ModuloGate></ProtectedRoute>} />
             {/* Admin-only routes */}

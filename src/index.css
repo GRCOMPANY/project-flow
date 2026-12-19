@@ -6,42 +6,42 @@
 
 @layer base {
   :root {
-    /* GRC IMPORTACIONES - Premium SaaS Design System */
+    /* Paleta clara: fondo crema, tarjetas blancas, texto y botones en tinta */
     
     /* Backgrounds - Clean, almost white */
-    --background: 0 0% 99%;
-    --foreground: 220 20% 12%;
+    --background: 40 33% 97%;
+    --foreground: 24 10% 10%;
 
     /* Cards - Pure white with depth */
     --card: 0 0% 100%;
-    --card-foreground: 220 20% 12%;
+    --card-foreground: 24 10% 10%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 220 20% 12%;
+    --popover-foreground: 24 10% 10%;
 
     /* Primary: Deep Red (Trust & Commercial Strength) */
-    --primary: 357 78% 47%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 24 10% 10%;
+    --primary-foreground: 40 33% 98%;
 
     /* Secondary: Subtle gray for hierarchy */
-    --secondary: 220 14% 96%;
-    --secondary-foreground: 220 20% 25%;
+    --secondary: 38 22% 93%;
+    --secondary-foreground: 24 10% 20%;
 
     /* Muted: Softer backgrounds */
-    --muted: 220 14% 95%;
-    --muted-foreground: 220 10% 46%;
+    --muted: 38 25% 94%;
+    --muted-foreground: 30 6% 40%;
 
     /* Accent: Warm Gold (Value, Premium) */
-    --accent: 42 85% 52%;
-    --accent-foreground: 220 20% 10%;
+    --accent: 36 30% 90%;
+    --accent-foreground: 24 10% 10%;
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
     /* Borders - Subtle and refined */
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 357 78% 47%;
+    --border: 35 18% 88%;
+    --input: 35 18% 85%;
+    --ring: 24 10% 10%;
 
     --radius: 0.75rem;
 
@@ -76,14 +76,14 @@
     --warning-foreground: 220 20% 10%;
     
     /* Sidebar */
-    --sidebar-background: 0 0% 99%;
+    --sidebar-background: 40 33% 97%;
     --sidebar-foreground: 220 20% 25%;
-    --sidebar-primary: 357 78% 47%;
+    --sidebar-primary: 24 10% 10%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 220 14% 96%;
     --sidebar-accent-foreground: 220 20% 15%;
     --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 357 78% 47%;
+    --sidebar-ring: 24 10% 10%;
   }
 
   .dark {
