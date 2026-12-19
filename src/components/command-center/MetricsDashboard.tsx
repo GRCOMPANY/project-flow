@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { TrendingUp, TrendingDown, Minus, DollarSign, BarChart3, Percent, ChevronLeft, ShoppingCart } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -212,6 +212,46 @@ async function obtenerResumen(companyId: string, desde: string, hasta: string): 
   };
 }
 
+// Periodo actual: del 1 al día de hoy (mes en curso) o el mes completo (meses pasados).
+// Periodo anterior: los MISMOS días del mes anterior, para comparar peras con peras.
+function calcularPeriodos(selectedYear: number, selectedMonth: number, isCurrentMonth: boolean, hoyD: number) {
+  const diasMes = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+  const ultimoDia = isCurrentMonth ? hoyD : diasMes;
+  const pm = selectedMonth === 0 ? 11 : selectedMonth - 1;
+  const py = selectedMonth === 0 ? selectedYear - 1 : selectedYear;
+  const diasMesPrev = new Date(py, pm + 1, 0).getDate();
+  const ultimoPrev = Math.min(ultimoDia, diasMesPrev);
+  return {
+    desde: iso(selectedYear, selectedMonth, 1),
+    hasta: iso(selectedYear, selectedMonth, ultimoDia),
+    prevDesde: iso(py, pm, 1),
+    prevHasta: iso(py, pm, ultimoPrev),
+    ultimoDia,
+    etiqueta: `vs 1–${ultimoPrev} ${MONTH_SHORT[pm]}`,
+  };
+}
+
+function consultaMetricas(companyId: string | null, periodos: ReturnType<typeof calcularPeriodos>) {
+  return {
+    queryKey: ['metricas-ventas', companyId, periodos.desde, periodos.hasta],
+    enabled: !!companyId,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const [actual, anterior] = await Promise.all([
+        obtenerResumen(companyId!, periodos.desde, periodos.hasta),
+        obtenerResumen(companyId!, periodos.prevDesde, periodos.prevHasta),
+      ]);
+      return actual && anterior ? { actual, anterior } : null;
+    },
+  };
+}
+
+/** Pide las métricas del mes en curso apenas se conoce la empresa, sin esperar al resto del Inicio. */
+export function precargarMetricasMes(queryClient: QueryClient, companyId: string) {
+  const [y, m, d] = diaBogota(new Date()).split('-').map(Number);
+  return queryClient.prefetchQuery(consultaMetricas(companyId, calcularPeriodos(y, m - 1, true, d)));
+}
+
 export function MetricsDashboard({ sales, className }: MetricsDashboardProps) {
   const { companyId } = useCompany();
   const hoy = diaBogota(new Date());
@@ -229,37 +269,12 @@ export function MetricsDashboard({ sales, className }: MetricsDashboardProps) {
   };
   const goToCurrentMonth = () => { setSelectedMonth(hoyM - 1); setSelectedYear(hoyY); };
 
-  // Periodo actual: del 1 al día de hoy (mes en curso) o el mes completo (meses pasados).
-  // Periodo anterior: los MISMOS días del mes anterior, para comparar peras con peras.
-  const periodos = useMemo(() => {
-    const diasMes = new Date(selectedYear, selectedMonth + 1, 0).getDate();
-    const ultimoDia = isCurrentMonth ? hoyD : diasMes;
-    const pm = selectedMonth === 0 ? 11 : selectedMonth - 1;
-    const py = selectedMonth === 0 ? selectedYear - 1 : selectedYear;
-    const diasMesPrev = new Date(py, pm + 1, 0).getDate();
-    const ultimoPrev = Math.min(ultimoDia, diasMesPrev);
-    return {
-      desde: iso(selectedYear, selectedMonth, 1),
-      hasta: iso(selectedYear, selectedMonth, ultimoDia),
-      prevDesde: iso(py, pm, 1),
-      prevHasta: iso(py, pm, ultimoPrev),
-      ultimoDia,
-      etiqueta: `vs 1–${ultimoPrev} ${MONTH_SHORT[pm]}`,
-    };
-  }, [selectedMonth, selectedYear, isCurrentMonth, hoyD]);
+  const periodos = useMemo(
+    () => calcularPeriodos(selectedYear, selectedMonth, isCurrentMonth, hoyD),
+    [selectedMonth, selectedYear, isCurrentMonth, hoyD],
+  );
 
-  const { data: remoto } = useQuery({
-    queryKey: ['metricas-ventas', companyId, periodos.desde, periodos.hasta],
-    enabled: !!companyId,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const [actual, anterior] = await Promise.all([
-        obtenerResumen(companyId!, periodos.desde, periodos.hasta),
-        obtenerResumen(companyId!, periodos.prevDesde, periodos.prevHasta),
-      ]);
-      return actual && anterior ? { actual, anterior } : null;
-    },
-  });
+  const { data: remoto } = useQuery(consultaMetricas(companyId, periodos));
 
   const metricsData = useMemo(() => {
     const actual = remoto?.actual ?? resumenLocal(sales, periodos.desde, periodos.hasta);

@@ -9,9 +9,11 @@ import { AdminRoute } from "@/components/AdminRoute";
 import { SuperAdminRoute } from "@/components/SuperAdminRoute";
 import { ModuloGate } from "@/components/ModuloGate";
 import { lazy, Suspense } from "react";
+// Inicio va en el archivo principal: es la pantalla que todos abren primero.
+import CommandCenter from "./pages/CommandCenter";
 
 // Cada pantalla se descarga cuando alguien entra a ella (antes: un solo archivo de 1,5 MB con todo).
-const CommandCenter = lazy(() => import("./pages/CommandCenter"));
+
 const Auth = lazy(() => import("./pages/Auth"));
 const LandingPage = lazy(() => import("./pages/LandingPage"));
 const Products = lazy(() => import("./pages/Products"));
