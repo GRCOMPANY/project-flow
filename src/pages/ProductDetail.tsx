@@ -727,7 +727,7 @@ const ProductDetail = () => {
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
   const { products, loading: productsLoading, updateProduct, deleteProduct, uploadProductImage, checkSkuAvailable } = useProducts();
-  const { sales } = useSales();
+  const { sales } = useSales({ tipo: 'producto', productId: id ?? '' });
   const { creatives } = useCreatives();
 
   const existingCategories = useMemo(() =>

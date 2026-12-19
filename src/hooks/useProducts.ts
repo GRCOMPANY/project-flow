@@ -1,5 +1,5 @@
 import { fetchAll } from "@/lib/fetchAll";
-import { useState, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Product, MarginLevel } from "@/types";
 import { useToast } from "@/hooks/use-toast";
@@ -14,15 +14,13 @@ function getMarginLevel(marginPercent: number): MarginLevel {
 }
 
 export function useProducts() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
   const { toast } = useToast();
   const { isAdmin } = useAuth();
   const { companyId, loading: companyLoading } = useCompany();
+  const queryClient = useQueryClient();
 
-  const fetchProducts = async () => {
-    if (!companyId) { setLoading(false); return; }
-    setLoading(true);
+  // El catálogo se pide una vez y se comparte entre pantallas (antes: se volvía a bajar en cada pantalla).
+  const pedirProductos = async (): Promise<Product[]> => {
     const { data, error } = await fetchAll(() =>
       supabase
         .from("products")
@@ -45,7 +43,9 @@ export function useProducts() {
         description: error.message,
         variant: "destructive",
       });
-    } else {
+      throw error;
+    }
+    {
       const mappedProducts = (data || []).map((p) => {
         // Mapear campos de BD a modelo
         const costPrice = Number(p.supplier_price) || 0;
@@ -113,14 +113,22 @@ export function useProducts() {
         return product;
       });
 
-      setProducts(mappedProducts);
+      return mappedProducts;
     }
-    setLoading(false);
   };
 
-  useEffect(() => {
-    if (!companyLoading) fetchProducts();
-  }, [isAdmin, companyId, companyLoading]);
+  const query = useQuery({
+    queryKey: ["products", companyId, isAdmin],
+    enabled: !!companyId,
+    staleTime: 2 * 60 * 1000,
+    queryFn: pedirProductos,
+  });
+  const products = query.data ?? [];
+  const loading = companyLoading || (!!companyId && query.isLoading);
+
+  const fetchProducts = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["products", companyId] });
+  };
 
   const addProduct = async (
     product: Omit<
@@ -251,7 +259,7 @@ export function useProducts() {
       return false;
     }
 
-    setProducts((prev) => prev.filter((p) => p.id !== id));
+    fetchProducts();
     toast({ title: "Producto eliminado" });
     return true;
   };

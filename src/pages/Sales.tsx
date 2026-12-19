@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { useSales, OPERATIONAL_STATUS_LABELS } from '@/hooks/useSales';
+import { useSales, useAniosVentas, rangoMes, OPERATIONAL_STATUS_LABELS } from '@/hooks/useSales';
 import { useProducts } from '@/hooks/useProducts';
 import { useSellers } from '@/hooks/useSellers';
 import { useClientes } from '@/hooks/useClientes';
@@ -118,7 +118,13 @@ const OPERATIONAL_STATUS_OPTIONS: { value: OperationalStatus; label: string; ico
 
 export default function Sales() {
   const navigate = useNavigate();
-  const { sales, loading, addSale, updateSale, deleteSale, updateOperationalStatus, recalculateAllSales } = useSales();
+  // Periodo visible: la pantalla pide al servidor SOLO las ventas de ese mes.
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const rango = useMemo(() => rangoMes(selectedYear, selectedMonth), [selectedYear, selectedMonth]);
+  const { sales, loading, addSale, updateSale, deleteSale, updateOperationalStatus, recalculateAllSales } =
+    useSales({ tipo: 'rango', ...rango });
+  const availableYears = useAniosVentas();
   const { products } = useProducts();
   const { sellers } = useSellers();
   const { clientes } = useClientes();
@@ -139,8 +145,6 @@ export default function Sales() {
   const [showRecalcConfirm, setShowRecalcConfirm] = useState(false);
 
   // Period filter state
-  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
 
   // Form fields - Sale Type First (OBLIGATORIO)
   const [saleType, setSaleType] = useState<SaleType | null>(null);
@@ -176,13 +180,6 @@ export default function Sales() {
   const myProfit = effectivePrice - productCost;
   const myMarginPercent = productCost > 0 ? ((myProfit / productCost) * 100) : 0;
   const resellerProfitCalc = saleType === 'revendedor' && finalPrice > 0 ? finalPrice - resellerPrice : 0;
-
-  // Available years from sales data
-  const availableYears = useMemo(() => {
-    const years = new Set(sales.map(s => new Date(s.saleDate).getFullYear()));
-    years.add(new Date().getFullYear());
-    return Array.from(years).sort((a, b) => b - a);
-  }, [sales]);
 
   // Filter sales by selected period
   const filteredSales = useMemo(() => {

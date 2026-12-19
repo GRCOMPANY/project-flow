@@ -8,10 +8,12 @@ export function useCreatives() {
   const [creatives, setCreatives] = useState<Creative[]>([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
-  const { companyId, loading: companyLoading } = useCompany();
+  const { companyId, loading: companyLoading, tieneModulo } = useCompany();
+  // Empresa sin módulo de creativos: no se consulta nada (antes Inicio, Productos y Ventas lo pedían igual).
+  const moduloActivo = tieneModulo('creativos');
 
   const fetchCreatives = async () => {
-    if (!companyId) { setLoading(false); return; }
+    if (!companyId || !moduloActivo) { setCreatives([]); setLoading(false); return; }
     setLoading(true);
     const { data, error } = await supabase
       .from('creatives')
@@ -125,7 +127,7 @@ export function useCreatives() {
 
   useEffect(() => {
     if (!companyLoading) fetchCreatives();
-  }, [companyId, companyLoading]);
+  }, [companyId, companyLoading, moduloActivo]);
 
   const addCreative = async (creative: Omit<Creative, 'id' | 'createdAt' | 'updatedAt' | 'product'>) => {
     const insertData: Record<string, unknown> = {
