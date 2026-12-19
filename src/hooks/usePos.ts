@@ -150,6 +150,11 @@ export async function buscarCliente(companyId: string, texto: string): Promise<C
     .or(`cliente_identificacion.eq.${limpio},cliente_telefono.eq.${limpio}`)
     .order('fecha', { ascending: false }).limit(1).maybeSingle();
   if (!data) return null;
+  // Cédula genérica (222222222222, consumidor final): la usan muchas personas distintas,
+  // así que solo se trae el nombre, nunca el celular ni el correo de la última.
+  if (/^(\d)\1+$/.test(limpio)) {
+    return { ...CLIENTE_VACIO, nombre: data.cliente_nombre ?? '', identificacion: limpio };
+  }
   return {
     nombre: data.cliente_nombre ?? '',
     identificacion: data.cliente_identificacion ?? '',

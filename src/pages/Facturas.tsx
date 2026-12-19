@@ -13,7 +13,20 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCompany } from '@/hooks/useCompany';
 import { supabase } from '@/integrations/supabase/client';
 import { usePosConfig, cargarTiquete } from '@/hooks/usePos';
-import { htmlTiquete, imprimirTiquete, numeroFactura, pesos, POS_CONFIG_VACIA, type PagoFactura, type PosConfig } from '@/lib/pos';
+import { htmlTiquete, imprimirTiquete, numeroFactura, pesos, POS_CONFIG_VACIA, type PagoFactura, type PosConfig, type DatosTiquete } from '@/lib/pos';
+
+// Factura de ejemplo para la vista previa del tiquete (no se guarda).
+const TIQUETE_EJEMPLO: DatosTiquete = {
+  numero: 1234, fecha: new Date().toISOString(),
+  cliente: { nombre: 'Cliente de ejemplo', identificacion: '1000000000', telefono: '3000000000' },
+  lineas: [
+    { descripcion: 'Vestido de ejemplo · T. S · Negro', codigo: '1000000000001', cantidad: 1, precio: 189000, descuento: 0 },
+    { descripcion: 'Blusa de ejemplo · T. M · Crema', codigo: '1000000000002', cantidad: 2, precio: 50000, descuento: 10000 },
+  ],
+  subtotal: 289000, descuento: 10000, otrosCobros: 8000, otrosCobrosConcepto: 'Envío', total: 287000,
+  pagos: [{ forma: 'Efectivo', valor: 100000 }, { forma: 'Transferencia', cuenta: 'Cuenta 1', valor: 200000 }],
+  cambio: 13000, asesor: 'Asesor', canal: 'Punto venta',
+};
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -220,8 +233,10 @@ function ConfigTiquete({ abierta, inicial, onCerrar, onGuardar }: {
 
   return (
     <Dialog open={abierta} onOpenChange={(o) => !o && onCerrar()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>Tiquete y formas de pago</DialogTitle></DialogHeader>
+        <div className="grid lg:grid-cols-[1fr_320px] gap-6">
+        <div className="space-y-4">
         <div className="grid sm:grid-cols-2 gap-3">
           {campo('nombre', 'Nombre en el tiquete', 'Mi tienda')}
           {campo('nit', 'NIT')}
@@ -264,6 +279,15 @@ function ConfigTiquete({ abierta, inicial, onCerrar, onGuardar }: {
           </div>
         </div>
         {campo('canalPorDefecto', 'Canal por defecto', 'Punto venta')}
+        </div>
+        <div className="space-y-2">
+          <Label className="text-xs">Vista previa (factura de ejemplo)</Label>
+          <div className="rounded-xl border border-border bg-muted/40 p-3 flex justify-center">
+            <iframe title="Vista previa del tiquete" srcDoc={htmlTiquete(c, TIQUETE_EJEMPLO)}
+              className="bg-white shadow-sm" style={{ width: c.anchoPapel === 58 ? 230 : 310, height: 620, border: 0 }} />
+          </div>
+        </div>
+        </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onCerrar}>Cancelar</Button>
           <Button onClick={() => onGuardar(c)}>Guardar</Button>

@@ -120,7 +120,7 @@ export default function Facturar() {
     const texto = cliente.identificacion || cliente.telefono;
     const encontrado = await buscarCliente(companyId, texto);
     if (encontrado) {
-      setCliente((c) => ({ ...encontrado, identificacion: c.identificacion || encontrado.identificacion, telefono: c.telefono || encontrado.telefono }));
+      setCliente((c) => ({ ...encontrado, identificacion: c.identificacion || encontrado.identificacion, telefono: encontrado.telefono || c.telefono }));
       setClienteEncontrado(true);
     }
   };
