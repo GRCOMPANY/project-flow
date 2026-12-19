@@ -284,7 +284,7 @@ function ConfigTiquete({ abierta, inicial, onCerrar, onGuardar }: {
           <Label className="text-xs">Vista previa (factura de ejemplo)</Label>
           <div className="rounded-xl border border-border bg-muted/40 p-3 flex justify-center">
             <iframe title="Vista previa del tiquete" srcDoc={htmlTiquete(c, TIQUETE_EJEMPLO)}
-              className="bg-white shadow-sm" style={{ width: c.anchoPapel === 58 ? 230 : 310, height: 620, border: 0 }} />
+              className="bg-white shadow-sm" style={{ width: c.anchoPapel === 58 ? 250 : 335, height: 620, border: 0 }} />
           </div>
         </div>
         </div>

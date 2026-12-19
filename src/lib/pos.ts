@@ -142,7 +142,8 @@ export function htmlTiquete(cfg: PosConfig, t: DatosTiquete): string {
   ${datosCliente.length ? `<div class="sep"></div><table>${datosCliente.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="r">${esc(v)}</td></tr>`).join('')}</table>` : ''}
   <div class="sep"></div>
   ${t.lineas.map((l) => `<div class="item"><div class="d">${esc(l.descripcion)}</div>
-    <table><tr><td>Ref. ${esc(l.codigo)} · ${l.cantidad} x ${pesos(l.precio)}</td><td class="r">${pesos(l.precio * l.cantidad - l.descuento)}</td></tr>
+    <div class="peq">Ref. ${esc(l.codigo)}</div>
+    <table><tr><td>${l.cantidad} x ${pesos(l.precio)}</td><td class="r">${pesos(l.precio * l.cantidad - l.descuento)}</td></tr>
     ${l.descuento > 0 ? `<tr><td class="peq">Descuento</td><td class="r peq">-${pesos(l.descuento)}</td></tr>` : ''}</table></div>`).join('')}
   <div class="sep"></div>
   <table>
