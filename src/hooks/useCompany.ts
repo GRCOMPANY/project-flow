@@ -45,21 +45,17 @@ const EMPTY: CompanyInfo = {
   isGRC: false, tiendaPublica: false, modulos: MODULOS_SIN_CONFIG,
 };
 
-async function fetchCompany(userId: string): Promise<CompanyInfo> {
-  const { data: cu } = await supabase
+// Una sola petición: la membresía trae la empresa adentro (antes eran dos, una detrás de otra).
+export async function fetchCompany(userId: string): Promise<CompanyInfo> {
+  const { data: cu } = await db
     .from('company_users')
-    .select('company_id')
+    .select('company_id, company:companies(*)')
     .eq('user_id', userId)
     .limit(1)
     .maybeSingle();
 
   if (!cu?.company_id) return EMPTY;
-
-  const { data: co } = await db
-    .from('companies')
-    .select('*')
-    .eq('id', cu.company_id)
-    .maybeSingle();
+  const co = cu.company ?? null;
 
   const raw = (co?.modulos ?? null) as Partial<Record<Modulo, boolean>> | null;
   const modulos = raw
@@ -80,14 +76,18 @@ async function fetchCompany(userId: string): Promise<CompanyInfo> {
   };
 }
 
+export const consultaEmpresa = (userId: string) => ({
+  queryKey: ['company-of-user', userId],
+  queryFn: () => fetchCompany(userId),
+  staleTime: 5 * 60 * 1000,
+});
+
 export function useCompany() {
   const { user } = useAuth();
 
   const { data, isLoading } = useQuery({
-    queryKey: ['company-of-user', user?.id],
-    queryFn: () => fetchCompany(user!.id),
+    ...consultaEmpresa(user?.id ?? ''),
     enabled: !!user,
-    staleTime: 5 * 60 * 1000,
   });
 
   const info = data ?? EMPTY;

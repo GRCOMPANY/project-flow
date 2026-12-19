@@ -16,12 +16,21 @@ export async function fetchAll<T = any>(
   maxRows = 50000,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): Promise<{ data: T[]; error: any }> {
+  // Pide las páginas en tandas paralelas (antes: una detrás de otra). La primera tanda
+  // lleva 2 páginas: con 1.303 productos son 2 peticiones al mismo tiempo, no seguidas.
   const rows: T[] = [];
-  for (let from = 0; from < maxRows; from += PAGE) {
-    const { data, error } = await build().range(from, from + PAGE - 1);
-    if (error) return { data: rows, error };
-    rows.push(...((data ?? []) as T[]));
-    if (!data || data.length < PAGE) break;
+  let from = 0;
+  let tanda = 2;
+  while (from < maxRows) {
+    const paginas = Array.from({ length: tanda }, (_, i) => from + i * PAGE).filter((f) => f < maxRows);
+    const resultados = await Promise.all(paginas.map((f) => build().range(f, f + PAGE - 1)));
+    for (const { data, error } of resultados) {
+      if (error) return { data: rows, error };
+      rows.push(...((data ?? []) as T[]));
+      if (!data || data.length < PAGE) return { data: rows, error: null };
+    }
+    from += tanda * PAGE;
+    tanda = 3;
   }
   return { data: rows, error: null };
 }

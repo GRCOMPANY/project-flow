@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCompany } from '@/hooks/useCompany';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { useProducts } from '@/hooks/useProducts';
@@ -15,7 +17,7 @@ import { OnboardingCelebration } from '@/components/onboarding/OnboardingCelebra
 import { OnboardingConfirmStrip } from '@/components/onboarding/OnboardingConfirmStrip';
 import { HeroFinancialCard } from '@/components/command-center/HeroFinancialCard';
 import { AIRadarPanel, generateRadarAlerts } from '@/components/command-center/AIRadarPanel';
-import { MetricsDashboard } from '@/components/command-center/MetricsDashboard';
+import { MetricsDashboard, precargarMetricasMes } from '@/components/command-center/MetricsDashboard';
 import { ProductSpotlight, identifyKeyProducts } from '@/components/command-center/ProductSpotlight';
 import { AIInsightBanner, generateDailyInsight } from '@/components/command-center/AIInsightBanner';
 import { QuickActionsBar, generateSmartActions } from '@/components/command-center/QuickActionsBar';
@@ -41,6 +43,13 @@ export default function CommandCenter() {
   const { products, loading: productsLoading } = useProducts();
   const { sales, loading: salesLoading } = useSales();
   const { creatives, loading: creativesLoading } = useCreatives();
+
+  // Las métricas del mes se piden en paralelo con ventas y productos, no después.
+  const queryClient = useQueryClient();
+  const { companyId } = useCompany();
+  useEffect(() => {
+    if (companyId) precargarMetricasMes(queryClient, companyId);
+  }, [companyId, queryClient]);
 
   useRealtimeOrders((order) => {
     const clientName = order.client_name ?? 'Cliente';

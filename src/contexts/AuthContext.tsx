@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { consultaEmpresa } from '@/hooks/useCompany';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { Profile, Role } from '@/types';
@@ -24,13 +26,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<Role | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchUserData = async (userId: string) => {
-    // Fetch profile
-    const { data: profileData } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .single();
+  const queryClient = useQueryClient();
+  // Supabase avisa la sesión varias veces al abrir (getSession + eventos): antes cada aviso
+  // repetía perfil y rol (se veían 3 peticiones iguales). Ahora una sola carga por usuario.
+  const cargaEnCurso = useRef<{ userId: string; promesa: Promise<void> } | null>(null);
+
+  const fetchUserData = (userId: string): Promise<void> => {
+    if (cargaEnCurso.current?.userId === userId) return cargaEnCurso.current.promesa;
+    const promesa = cargarUsuario(userId);
+    cargaEnCurso.current = { userId, promesa };
+    return promesa;
+  };
+
+  const cargarUsuario = async (userId: string) => {
+    // La empresa se empieza a pedir YA, en paralelo con perfil y rol (antes esperaba a que cargara la pantalla).
+    queryClient.prefetchQuery(consultaEmpresa(userId));
+
+    // Rol dentro de SU empresa (company_users): dueño o admin de la empresa = admin en la app.
+    // Es el mismo criterio que usa la base de datos (is_company_admin) para permitir escrituras.
+    const [{ data: profileData }, { data: membership }] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', userId).single(),
+      supabase
+        .from('company_users')
+        .select('role')
+        .eq('user_id', userId)
+        .eq('status', 'active')
+        .limit(1)
+        .maybeSingle(),
+    ]);
 
     if (profileData) {
       setProfile({
@@ -42,23 +65,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     }
 
-    // Rol dentro de SU empresa (company_users): dueño o admin de la empresa = admin en la app.
-    // Es el mismo criterio que usa la base de datos (is_company_admin) para permitir escrituras.
-    // user_roles es global y quedó del modelo de una sola empresa: solo se usa si el
-    // usuario aún no pertenece a ninguna empresa.
-    const { data: membership } = await supabase
-      .from('company_users')
-      .select('role')
-      .eq('user_id', userId)
-      .eq('status', 'active')
-      .limit(1)
-      .maybeSingle();
-
     if (membership?.role) {
       setRole(['owner', 'admin'].includes(membership.role as string) ? 'admin' : 'colaborador');
       return;
     }
 
+    // user_roles es global y quedó del modelo de una sola empresa: solo se usa si el
+    // usuario aún no pertenece a ninguna empresa.
     const { data: roleData } = await supabase
       .from('user_roles')
       .select('role')
@@ -83,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             fetchUserData(session.user.id);
           }, 0);
         } else {
+          cargaEnCurso.current = null;
           setProfile(null);
           setRole(null);
         }
@@ -135,6 +149,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     await supabase.auth.signOut();
+    cargaEnCurso.current = null;
+    queryClient.clear();
     setProfile(null);
     setRole(null);
   };
