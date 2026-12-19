@@ -142,10 +142,12 @@ export function useAsesores() {
 export async function buscarCliente(companyId: string, texto: string): Promise<ClienteFactura | null> {
   const t = texto.trim();
   if (t.length < 5) return null;
-  const campo = /^\+?\d[\d\s-]{6,}$/.test(t) && t.replace(/\D/g, '').length >= 10 ? 'cliente_telefono' : 'cliente_identificacion';
+  // Una cédula colombiana también puede tener 10 dígitos: se busca en los dos campos.
+  const limpio = t.replace(/[^\dA-Za-z]/g, '');
   const { data } = await db.from('invoices')
     .select('cliente_nombre, cliente_identificacion, cliente_telefono, cliente_correo, cliente_direccion, cliente_barrio')
-    .eq('company_id', companyId).eq(campo, t)
+    .eq('company_id', companyId)
+    .or(`cliente_identificacion.eq.${limpio},cliente_telefono.eq.${limpio}`)
     .order('fecha', { ascending: false }).limit(1).maybeSingle();
   if (!data) return null;
   return {
