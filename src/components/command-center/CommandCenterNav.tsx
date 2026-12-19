@@ -17,8 +17,7 @@ import {
   ListTodo,
   Store,
   Menu,
-  X,
-} from 'lucide-react';
+  X, Handshake } from 'lucide-react';
 
 interface NavItem {
   path: string;
@@ -35,6 +34,7 @@ const NAV_ITEMS: NavItem[] = [
   { path: '/sales', label: 'Ventas', icon: ShoppingCart, modulo: 'ventas' },
   { path: '/tasks', label: 'Tareas', icon: ListTodo, modulo: 'tareas' },
   { path: '/sellers', label: 'Vendedores', icon: Users, modulo: 'vendedores' },
+  { path: '/clientes', label: 'Mayoristas', icon: Handshake, modulo: 'revendedores' },
   { path: '/tienda-config', label: 'Tienda', icon: Store, adminOnly: true, modulo: 'tienda' },
 ];
 

@@ -16,6 +16,7 @@ import ProductDetail from "./pages/ProductDetail";
 import Creatives from "./pages/Creatives";
 import Suppliers from "./pages/Suppliers";
 import Sellers from "./pages/Sellers";
+import Clientes from "./pages/Clientes";
 import Sales from "./pages/Sales";
 import AI from "./pages/AI";
 import Tasks from "./pages/Tasks";
@@ -49,6 +50,7 @@ const App = () => (
             <Route path="/products/:id" element={<ProtectedRoute><ModuloGate modulo="productos"><ProductDetail /></ModuloGate></ProtectedRoute>} />
             <Route path="/creatives" element={<ProtectedRoute><ModuloGate modulo="creativos"><Creatives /></ModuloGate></ProtectedRoute>} />
             <Route path="/sellers" element={<ProtectedRoute><ModuloGate modulo="vendedores"><Sellers /></ModuloGate></ProtectedRoute>} />
+            <Route path="/clientes" element={<ProtectedRoute><ModuloGate modulo="revendedores"><Clientes /></ModuloGate></ProtectedRoute>} />
             <Route path="/sales" element={<ProtectedRoute><ModuloGate modulo="ventas"><Sales /></ModuloGate></ProtectedRoute>} />
             <Route path="/tasks" element={<ProtectedRoute><ModuloGate modulo="tareas"><Tasks /></ModuloGate></ProtectedRoute>} />
             {/* Admin-only routes */}

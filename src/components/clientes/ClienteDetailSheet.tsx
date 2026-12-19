@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Seller, Sale } from '@/types';
-import { RESELLER_TYPE_LABELS } from '@/hooks/useSellers';
+import { Cliente } from '@/types';
+import { CLIENTE_TIPO_LABELS } from '@/hooks/useClientes';
 import { supabase } from '@/integrations/supabase/client';
 import {
   Sheet,
@@ -22,8 +22,8 @@ import {
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
-interface ResellerDetailSheetProps {
-  seller: Seller | null;
+interface ClienteDetailSheetProps {
+  cliente: Cliente | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -37,21 +37,21 @@ interface SaleRecord {
   reseller_price?: number;
 }
 
-export function ResellerDetailSheet({ 
-  seller, 
+export function ClienteDetailSheet({ 
+  cliente, 
   open, 
   onOpenChange 
-}: ResellerDetailSheetProps) {
+}: ClienteDetailSheetProps) {
   const [purchases, setPurchases] = useState<SaleRecord[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (seller && open) {
-      fetchPurchaseHistory(seller.id);
+    if (cliente && open) {
+      fetchPurchaseHistory(cliente.id);
     }
-  }, [seller, open]);
+  }, [cliente, open]);
 
-  const fetchPurchaseHistory = async (resellerId: string) => {
+  const fetchPurchaseHistory = async (clienteId: string) => {
     setLoading(true);
     const { data } = await supabase
       .from('sales')
@@ -63,7 +63,7 @@ export function ResellerDetailSheet({
         reseller_price,
         product:products(name)
       `)
-      .eq('seller_id', resellerId)
+      .eq('cliente_id', clienteId)
       .order('sale_date', { ascending: false })
       .limit(50);
 
@@ -80,7 +80,7 @@ export function ResellerDetailSheet({
     setLoading(false);
   };
 
-  if (!seller) return null;
+  if (!cliente) return null;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -91,23 +91,17 @@ export function ResellerDetailSheet({
               <Users className="w-6 h-6 text-primary" />
             </div>
             <div>
-              <SheetTitle className="text-xl">{seller.name}</SheetTitle>
+              <SheetTitle className="text-xl">{cliente.nombre}</SheetTitle>
               <div className="flex items-center gap-2 mt-1">
-                <Badge variant={seller.status === 'activo' ? 'default' : 'secondary'}>
-                  {seller.status}
-                </Badge>
-                {seller.type && (
-                  <Badge variant="outline">
-                    {RESELLER_TYPE_LABELS[seller.type]}
-                  </Badge>
-                )}
+                <Badge variant="outline">{CLIENTE_TIPO_LABELS[cliente.tipo]}</Badge>
+                {!cliente.activo && <Badge variant="secondary">inactivo</Badge>}
               </div>
             </div>
           </div>
           
-          {seller.contact && (
+          {(cliente.contacto || cliente.documento || cliente.ciudad) && (
             <p className="text-sm text-muted-foreground flex items-center gap-1 mt-2">
-              <Phone className="w-4 h-4" /> {seller.contact}
+              <Phone className="w-4 h-4" /> {[cliente.contacto, cliente.documento, cliente.ciudad].filter(Boolean).join(' · ')}
             </p>
           )}
         </SheetHeader>
@@ -123,7 +117,7 @@ export function ResellerDetailSheet({
                 <CardContent className="p-4 text-center">
                   <DollarSign className="w-5 h-5 mx-auto text-muted-foreground mb-1" />
                   <p className="text-xl font-bold">
-                    ${(seller.totalPurchased || 0).toLocaleString()}
+                    ${cliente.comprado.toLocaleString('es-CO')}
                   </p>
                   <p className="text-xs text-muted-foreground">Total comprado</p>
                 </CardContent>
@@ -133,19 +127,19 @@ export function ResellerDetailSheet({
                 <CardContent className="p-4 text-center">
                   <CheckCircle className="w-5 h-5 mx-auto text-emerald-600 mb-1" />
                   <p className="text-xl font-bold text-emerald-600">
-                    ${(seller.totalPaid || 0).toLocaleString()}
+                    ${cliente.pagado.toLocaleString('es-CO')}
                   </p>
                   <p className="text-xs text-muted-foreground">Pagado</p>
                 </CardContent>
               </Card>
               
-              <Card className={(seller.pendingBalance || 0) > 0 ? 'border-amber-500/50' : ''}>
+              <Card className={cliente.porCobrar > 0 ? 'border-amber-500/50' : ''}>
                 <CardContent className="p-4 text-center">
                   <Clock className="w-5 h-5 mx-auto text-amber-600 mb-1" />
-                  <p className={`text-xl font-bold ${(seller.pendingBalance || 0) > 0 ? 'text-amber-600' : ''}`}>
-                    ${(seller.pendingBalance || 0).toLocaleString()}
+                  <p className={`text-xl font-bold ${cliente.porCobrar > 0 ? 'text-amber-600' : ''}`}>
+                    ${cliente.porCobrar.toLocaleString('es-CO')}
                   </p>
-                  <p className="text-xs text-muted-foreground">Pendiente</p>
+                  <p className="text-xs text-muted-foreground">Por cobrar</p>
                 </CardContent>
               </Card>
             </div>
@@ -200,13 +194,13 @@ export function ResellerDetailSheet({
           </div>
 
           {/* Notes */}
-          {seller.notes && (
+          {cliente.notas && (
             <div>
               <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
                 Notas
               </h3>
               <p className="text-sm text-muted-foreground bg-muted/50 p-3 rounded-lg">
-                {seller.notes}
+                {cliente.notas}
               </p>
             </div>
           )}

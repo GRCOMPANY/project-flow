@@ -169,27 +169,50 @@ export interface Supplier {
   updatedAt: string;
 }
 
-// Reseller types (wholesale model)
+// Tipos heredados de la tabla sellers. Desde 2026-12-10 los revendedores y
+// mayoristas viven en `clientes`; sellers es solo el EQUIPO.
 export type ResellerType = 'revendedor' | 'mayorista' | 'interno';
+export type SellerRole = 'asesor' | 'interno';
 
+/** Persona del equipo que vende a nombre de la empresa (asesor o interno). */
 export interface Seller {
   id: string;
   name: string;
   contact?: string;
-  type?: ResellerType;        // revendedor, mayorista, interno
+  type?: SellerRole | ResellerType;
   status: SellerStatus;
   notes?: string;
   createdAt: string;
   updatedAt: string;
-  // DEPRECATED: commission is no longer used in reseller model
-  commission?: number;        // Legacy field - ignored
-  
-  // Computed stats (from sales aggregation)
-  totalPurchased?: number;    // Sum of all sales to this reseller
-  totalPaid?: number;         // Sum of paid sales
-  pendingBalance?: number;    // totalPurchased - totalPaid
-  lastSaleDate?: string;      // Most recent sale
-  salesCount?: number;        // Number of transactions
+  commission?: number;        // % de comisión sobre lo vendido (opcional)
+
+  // Resumen del mes en curso (servidor: resumen_equipo)
+  ventasMes?: number;
+  unidadesMes?: number;
+  facturasMes?: number;
+  gananciaMes?: number;
+  ultimaVenta?: string;
+}
+
+/** Quien compra: mayorista, revendedor o cliente al detal. */
+export type ClienteTipo = 'mayorista' | 'revendedor' | 'detal';
+
+export interface Cliente {
+  id: string;
+  nombre: string;
+  tipo: ClienteTipo;
+  contacto?: string;
+  documento?: string;
+  ciudad?: string;
+  notas?: string;
+  activo: boolean;
+  createdAt: string;
+  // Resumen histórico (servidor: resumen_clientes)
+  comprado: number;
+  pagado: number;
+  porCobrar: number;
+  compras: number;
+  ultimaCompra?: string;
 }
 
 export interface Sale {
@@ -201,9 +224,13 @@ export interface Sale {
   productId: string;
   product?: Product;
   
-  // Reseller info (solo si saleType = 'revendedor')
+  // Quién vendió (equipo). Independiente del tipo de venta.
   sellerId?: string;
   seller?: Seller;
+
+  // Quién compró (mayorista/revendedor). Obligatorio si saleType = 'revendedor'.
+  clienteId?: string;
+  cliente?: Pick<Cliente, 'id' | 'nombre' | 'tipo'>;
   
   // Cliente final
   // Obligatorio si saleType = 'directa'
