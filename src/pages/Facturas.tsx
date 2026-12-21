@@ -12,6 +12,8 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCompany } from '@/hooks/useCompany';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchAll } from '@/lib/fetchAll';
+import { FiltroPeriodo, periodoDeAtajo, limitesServidor, etiquetaPeriodo, hoyBogota, type AtajoPeriodo, type Periodo } from '@/components/FiltroPeriodo';
 import { usePosConfig, cargarTiquete } from '@/hooks/usePos';
 import { htmlTiquete, imprimirTiquete, numeroFactura, pesos, POS_CONFIG_VACIA, type PagoFactura, type PosConfig, type DatosTiquete } from '@/lib/pos';
 
@@ -45,32 +47,32 @@ interface FilaFactura {
   facturaElectronica: boolean;
 }
 
-const hoyBogota = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
-
 export default function Facturas() {
   const { toast } = useToast();
   const { isAdmin } = useAuth();
   const { companyId } = useCompany();
   const { config, guardar } = usePosConfig();
   const [params, setParams] = useSearchParams();
-  const [dia, setDia] = useState(hoyBogota());
+  const [atajo, setAtajo] = useState<AtajoPeriodo>('hoy');
+  const [periodo, setPeriodo] = useState<Periodo>(() => periodoDeAtajo('hoy'));
   const [numero, setNumero] = useState('');
   const [configAbierta, setConfigAbierta] = useState(params.get('configurar') === '1');
 
   const { data: facturas = [], isLoading } = useQuery({
-    queryKey: ['facturas', companyId, dia, numero],
+    queryKey: ['facturas', companyId, periodo.desde, periodo.hasta, numero],
     enabled: !!companyId,
     staleTime: 30_000,
     queryFn: async (): Promise<FilaFactura[]> => {
-      let q = db.from('invoices')
-        .select('id, numero, fecha, cliente_nombre, canal, forma_pago, pagos, total, cambio, estado, factura_electronica, seller:sellers(name)')
-        .eq('company_id', companyId)
-        .order('numero', { ascending: false })
-        .limit(500);
+      // Por número busca en todo el historial; si no, trae todas las del periodo (en páginas, sin tope de 1.000).
       const n = Number(numero.replace(/\D/g, ''));
-      if (n) q = q.eq('numero', n);
-      else q = q.gte('fecha', `${dia}T00:00:00-05:00`).lt('fecha', `${dia}T23:59:59.999-05:00`);
-      const { data, error } = await q;
+      const { desde, hasta } = limitesServidor(periodo);
+      const { data, error } = await fetchAll(() => {
+        let q = db.from('invoices')
+          .select('id, numero, fecha, cliente_nombre, canal, forma_pago, pagos, total, cambio, estado, factura_electronica, seller:sellers(name)')
+          .eq('company_id', companyId);
+        q = n ? q.eq('numero', n) : q.gte('fecha', desde).lt('fecha', hasta);
+        return q.order('numero', { ascending: false }).order('id', { ascending: true });
+      });
       if (error) throw error;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return (data ?? []).map((f: any) => ({
@@ -124,7 +126,7 @@ export default function Facturas() {
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Facturas</h1>
-            <p className="text-sm text-muted-foreground mt-1">Las del día, buscar por número y reimprimir.</p>
+            <p className="text-sm text-muted-foreground mt-1">Por día o por periodo, buscar por número y reimprimir.</p>
           </div>
           <div className="flex gap-2">
             {isAdmin && <Button variant="outline" size="sm" onClick={() => setConfigAbierta(true)}><Settings2 className="w-4 h-4 mr-1" />Tiquete y pagos</Button>}
@@ -133,7 +135,7 @@ export default function Facturas() {
         </header>
 
         <div className="flex flex-wrap gap-3">
-          <Input type="date" value={dia} onChange={(e) => { setDia(e.target.value); setNumero(''); }} className="w-44 bg-card" />
+          <FiltroPeriodo atajo={atajo} periodo={periodo} onChange={(a, p) => { setAtajo(a); setPeriodo(p); setNumero(''); }} />
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input placeholder="Buscar por número" value={numero} onChange={(e) => setNumero(e.target.value)} className="w-52 pl-9 bg-card" />
@@ -145,7 +147,7 @@ export default function Facturas() {
             {isLoading ? (
               <div className="p-10 text-center text-muted-foreground">Cargando…</div>
             ) : facturas.length === 0 ? (
-              <div className="p-10 text-center text-muted-foreground">No hay facturas {numero ? 'con ese número' : 'este día'}.</div>
+              <div className="p-10 text-center text-muted-foreground">No hay facturas {numero ? 'con ese número' : 'en este periodo'}.</div>
             ) : (
               <table className="w-full text-sm">
                 <thead className="text-xs text-muted-foreground border-b border-border">
@@ -186,7 +188,7 @@ export default function Facturas() {
           {!numero && (
             <aside className="rounded-2xl border border-border bg-card p-5 space-y-4">
               <div>
-                <div className="text-xs text-muted-foreground">Vendido {dia === hoyBogota() ? 'hoy' : 'ese día'}</div>
+                <div className="text-xs text-muted-foreground">Vendido {periodo.desde === periodo.hasta && periodo.hasta === hoyBogota() ? 'hoy' : etiquetaPeriodo(periodo)}</div>
                 <div className="text-3xl font-semibold tabular-nums tracking-tight">{pesos(cuadre.total)}</div>
                 <div className="text-xs text-muted-foreground">{validas.length} factura{validas.length === 1 ? '' : 's'}</div>
               </div>

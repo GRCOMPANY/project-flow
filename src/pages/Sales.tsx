@@ -1,7 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { useSales, useAniosVentas, rangoMes, OPERATIONAL_STATUS_LABELS } from '@/hooks/useSales';
+import { useSales, OPERATIONAL_STATUS_LABELS } from '@/hooks/useSales';
+import { FiltroPeriodo, periodoDeAtajo, limitesServidor, diasDelPeriodo, diaBogota, etiquetaPeriodo, type AtajoPeriodo, type Periodo } from '@/components/FiltroPeriodo';
 import { useProducts } from '@/hooks/useProducts';
 import { useSellers } from '@/hooks/useSellers';
 import { useClientes } from '@/hooks/useClientes';
@@ -62,7 +63,6 @@ import {
   Clock,
   CheckCircle,
   ChevronDown,
-  ChevronLeft,
   User,
   MessageSquare,
   Truck,
@@ -80,11 +80,6 @@ import {
   Handshake,
   RefreshCw,
 } from 'lucide-react';
-
-const MONTH_NAMES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-];
 
 const SALES_CHANNELS: { value: SalesChannel; label: string }[] = [
   { value: 'marketplace', label: 'Marketplace' },
@@ -118,13 +113,12 @@ const OPERATIONAL_STATUS_OPTIONS: { value: OperationalStatus; label: string; ico
 
 export default function Sales() {
   const navigate = useNavigate();
-  // Periodo visible: la pantalla pide al servidor SOLO las ventas de ese mes.
-  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
-  const rango = useMemo(() => rangoMes(selectedYear, selectedMonth), [selectedYear, selectedMonth]);
+  // Periodo visible: la pantalla pide al servidor SOLO las ventas de ese rango de fechas.
+  const [atajo, setAtajo] = useState<AtajoPeriodo>('mes');
+  const [periodo, setPeriodo] = useState<Periodo>(() => periodoDeAtajo('mes'));
+  const rango = useMemo(() => limitesServidor(periodo), [periodo]);
   const { sales, loading, addSale, updateSale, deleteSale, updateOperationalStatus, recalculateAllSales } =
     useSales({ tipo: 'rango', ...rango });
-  const availableYears = useAniosVentas();
   const { products } = useProducts();
   const { sellers } = useSellers();
   const { clientes } = useClientes();
@@ -181,45 +175,41 @@ export default function Sales() {
   const myMarginPercent = productCost > 0 ? ((myProfit / productCost) * 100) : 0;
   const resellerProfitCalc = saleType === 'revendedor' && finalPrice > 0 ? finalPrice - resellerPrice : 0;
 
-  // Filter sales by selected period
+  // Ventas dentro del periodo (por día de Colombia, ambos extremos incluidos).
   const filteredSales = useMemo(() => {
     return sales.filter(s => {
-      const d = new Date(s.saleDate);
-      return d.getMonth() === selectedMonth && d.getFullYear() === selectedYear;
+      const dia = diaBogota(s.saleDate);
+      return dia >= periodo.desde && dia <= periodo.hasta;
     });
-  }, [sales, selectedMonth, selectedYear]);
+  }, [sales, periodo]);
 
-  // Daily chart data for the selected month
+  // Gráfico: por día si el periodo es corto; por mes si pasa de ~2 meses.
   const dailyChartData = useMemo(() => {
-    const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
-    const days = Array.from({ length: daysInMonth }, (_, i) => {
-      const day = i + 1;
-      const daySales = filteredSales.filter(s => {
-        const d = new Date(s.saleDate);
-        return d.getDate() === day;
-      });
-      const total = daySales.reduce((sum, s) => sum + s.totalAmount, 0);
-      const ganancia = daySales.reduce((sum, s) => sum + ((s.marginAtSale || 0) * s.quantity), 0);
-      return { dia: day, total, ganancia };
-    });
-    return days;
-  }, [filteredSales, selectedMonth, selectedYear]);
-
-  const goToPreviousMonth = () => {
-    if (selectedMonth === 0) {
-      setSelectedMonth(11);
-      setSelectedYear(prev => prev - 1);
-    } else {
-      setSelectedMonth(prev => prev - 1);
+    const dias = diasDelPeriodo(periodo);
+    const porMes = dias.length > 62;
+    const clave = (dia: string) => (porMes ? dia.slice(0, 7) : dia);
+    const orden: string[] = [];
+    const acum = new Map<string, { total: number; ganancia: number }>();
+    for (const d of dias) {
+      const k = clave(d);
+      if (!acum.has(k)) { acum.set(k, { total: 0, ganancia: 0 }); orden.push(k); }
     }
-  };
-
-  const goToCurrentMonth = () => {
-    setSelectedMonth(new Date().getMonth());
-    setSelectedYear(new Date().getFullYear());
-  };
-
-  const isCurrentMonth = selectedMonth === new Date().getMonth() && selectedYear === new Date().getFullYear();
+    for (const s of filteredSales) {
+      const a = acum.get(clave(diaBogota(s.saleDate)));
+      if (!a) continue;
+      a.total += s.totalAmount;
+      a.ganancia += (s.marginAtSale || 0) * s.quantity;
+    }
+    return orden.map(k => {
+      const [y, m, d] = k.split('-').map(Number);
+      const fecha = new Date(y, m - 1, d || 1);
+      return {
+        dia: porMes ? format(fecha, 'MMM yy', { locale: es }) : format(fecha, dias.length > 31 ? 'd MMM' : 'd', { locale: es }),
+        etiqueta: porMes ? format(fecha, "MMMM 'de' yyyy", { locale: es }) : format(fecha, "d 'de' MMMM, yyyy", { locale: es }),
+        ...acum.get(k)!,
+      };
+    });
+  }, [filteredSales, periodo]);
 
   // Dashboard stats - separadas por tipo
   const stats = useMemo(() => {
@@ -539,50 +529,20 @@ export default function Sales() {
           )}
         </div>
 
-        {/* Period Filter */}
-        <div className="flex flex-wrap items-center gap-3 mb-4">
-          <Button variant="outline" size="icon" onClick={goToPreviousMonth} title="Mes anterior">
-            <ChevronLeft className="w-4 h-4" />
-          </Button>
-
-          <Select value={String(selectedMonth)} onValueChange={(v) => setSelectedMonth(Number(v))}>
-            <SelectTrigger className="w-[140px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {MONTH_NAMES.map((name, i) => (
-                <SelectItem key={i} value={String(i)}>{name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select value={String(selectedYear)} onValueChange={(v) => setSelectedYear(Number(v))}>
-            <SelectTrigger className="w-[100px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {availableYears.map(y => (
-                <SelectItem key={y} value={String(y)}>{y}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {!isCurrentMonth && (
-            <Button variant="ghost" size="sm" onClick={goToCurrentMonth}>
-              Mes actual
-            </Button>
-          )}
-
-          <Badge variant="secondary" className="ml-auto">
-            <Calendar className="w-3 h-3 mr-1" />
-            {MONTH_NAMES[selectedMonth]} {selectedYear} · {filteredSales.length} ventas
-          </Badge>
+        {/* Periodo: atajos (hoy, semana, mes…) o un rango personalizado */}
+        <div className="mb-4">
+          <FiltroPeriodo
+            atajo={atajo}
+            periodo={periodo}
+            onChange={(a, p) => { setAtajo(a); setPeriodo(p); }}
+            resumen={`${filteredSales.length} ventas`}
+          />
         </div>
 
         {/* Daily Sales Chart */}
         <Card className="mb-4">
           <CardContent className="pt-4 pb-2">
-            <p className="text-sm font-medium text-muted-foreground mb-2">Ventas diarias — {MONTH_NAMES[selectedMonth]} {selectedYear}</p>
+            <p className="text-sm font-medium text-muted-foreground mb-2">Ventas — {etiquetaPeriodo(periodo)}</p>
             <ResponsiveContainer width="100%" height={250}>
               <BarChart data={dailyChartData}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
@@ -592,10 +552,9 @@ export default function Sales() {
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
                     const data = payload[0].payload;
-                    const fecha = new Date(selectedYear, selectedMonth, data.dia);
                     return (
                       <div className="rounded-lg border bg-background px-3 py-2 text-sm shadow-xl">
-                        <p className="font-medium">{format(fecha, "d 'de' MMMM, yyyy", { locale: es })}</p>
+                        <p className="font-medium">{data.etiqueta}</p>
                         <p className="text-muted-foreground">Total: <span className="font-semibold text-foreground">${data.total.toLocaleString()}</span></p>
                         <p className="text-muted-foreground">Ganancia: <span className="font-semibold text-foreground">${data.ganancia.toLocaleString()}</span></p>
                       </div>
