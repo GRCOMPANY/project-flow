@@ -24,12 +24,30 @@ import { QuickActionsBar, generateSmartActions } from '@/components/command-cent
 import { ToastAction } from '@/components/ui/toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Activity } from 'lucide-react';
+import { InicioTienda } from '@/components/inicio/InicioTienda';
 
 function daysSince(dateStr: string): number {
   return Math.floor((Date.now() - new Date(dateStr).getTime()) / (1000 * 60 * 60 * 24));
 }
 
+/**
+ * Inicio: las empresas que venden en tienda (inventario) ven su tablero de tienda.
+ * GRC (pedidos por WhatsApp, sin facturas de mostrador) sigue con el centro de mando.
+ */
 export default function CommandCenter() {
+  const { tieneModulo, isGRC, loading } = useCompany();
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <CommandCenterNav />
+        <div className="max-w-6xl mx-auto px-4 py-6 space-y-4"><Skeleton className="h-8 w-48" /><Skeleton className="h-24 w-full rounded-xl" /></div>
+      </div>
+    );
+  }
+  return tieneModulo('inventario') && !isGRC ? <InicioTienda /> : <CentroDeMando />;
+}
+
+function CentroDeMando() {
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useToast();
