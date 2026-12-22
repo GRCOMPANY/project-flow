@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Search, PackagePlus, ClipboardCheck } from 'lucide-react';
 import { CommandCenterNav } from '@/components/command-center/CommandCenterNav';
@@ -24,8 +25,10 @@ export default function Inventario() {
   const { companyId } = useCompany();
   const qc = useQueryClient();
   const { data: variantes = [], isLoading } = useVariantes();
-  const [texto, setTexto] = useState('');
-  const [filtro, setFiltro] = useState<Filtro>('disponibles');
+  const [params] = useSearchParams();
+  // ?filtro=agotados viene del Inicio ("agotadas que se siguen vendiendo").
+  const [filtro, setFiltro] = useState<Filtro>(() => (['todos', 'disponibles', 'agotados'] as Filtro[]).includes(params.get('filtro') as Filtro) ? (params.get('filtro') as Filtro) : 'disponibles');
+  const [texto, setTexto] = useState(() => params.get('buscar') ?? '');
   const [ajuste, setAjuste] = useState<{ v: Variante; tipo: 'ingreso' | 'conteo' } | null>(null);
   const [cantidad, setCantidad] = useState('');
   const [nota, setNota] = useState('');

@@ -13,7 +13,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCompany } from '@/hooks/useCompany';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchAll } from '@/lib/fetchAll';
-import { FiltroPeriodo, periodoDeAtajo, limitesServidor, etiquetaPeriodo, hoyBogota, type AtajoPeriodo, type Periodo } from '@/components/FiltroPeriodo';
+import { FiltroPeriodo, periodoDeAtajo, limitesServidor, etiquetaPeriodo, hoyBogota, atajoDeUrl, type AtajoPeriodo, type Periodo } from '@/components/FiltroPeriodo';
 import { usePosConfig, cargarTiquete } from '@/hooks/usePos';
 import { htmlTiquete, imprimirTiquete, numeroFactura, pesos, POS_CONFIG_VACIA, type PagoFactura, type PosConfig, type DatosTiquete } from '@/lib/pos';
 
@@ -53,8 +53,8 @@ export default function Facturas() {
   const { companyId } = useCompany();
   const { config, guardar } = usePosConfig();
   const [params, setParams] = useSearchParams();
-  const [atajo, setAtajo] = useState<AtajoPeriodo>('hoy');
-  const [periodo, setPeriodo] = useState<Periodo>(() => periodoDeAtajo('hoy'));
+  const [atajo, setAtajo] = useState<AtajoPeriodo>(() => atajoDeUrl(params.get('periodo'), 'hoy'));
+  const [periodo, setPeriodo] = useState<Periodo>(() => periodoDeAtajo(atajoDeUrl(params.get('periodo'), 'hoy')));
   const [numero, setNumero] = useState('');
   const [configAbierta, setConfigAbierta] = useState(params.get('configurar') === '1');
 
