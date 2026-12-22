@@ -1,428 +1,215 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, Eye, EyeOff, Loader2, Mail, MessageCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { toast } from 'sonner';
-import { Role } from '@/types';
-import { z } from 'zod';
 
-const emailSchema = z.string().email('Email inválido');
-const passwordSchema = z.string().min(6, 'La contraseña debe tener al menos 6 caracteres');
+/**
+ * Entrada a la app. Tomado de:
+ * - shadcn/ui blocks (login en dos columnas) y shadcn-admin (entrada + "olvidé mi contraseña").
+ * - Supabase Auth UI / Better Auth UI: recuperar contraseña por correo, mostrar/ocultar clave,
+ *   errores en el mismo formulario (no solo en un aviso que desaparece).
+ * Sin registro abierto: las empresas las crea GRC; quien quiera la app escribe por WhatsApp.
+ * Sin testimonios ni cifras: solo lo que la app hace de verdad.
+ */
 
-const LEFT_FEATURES = [
-  'Catálogo público y mayorista generados automáticamente',
-  'Radar IA detecta y persigue cobros pendientes',
-  'Red de revendedores con precios duales en tiempo real',
-  'Dashboard financiero con márgenes y cobros en vivo',
-  '100% editable desde la app — cero desarrollo',
-];
+const CONTACTO_WHATSAPP = (import.meta.env.VITE_CONTACTO_WHATSAPP as string | undefined)?.replace(/\D/g, '') || '';
+const LS_CORREO = 'ultimo-correo';
 
-const LEFT_STATS = [
-  { value: '$287K', label: 'Cobros activos promedio' },
-  { value: '2x', label: 'Tiendas por producto' },
-  { value: '34+', label: 'Revendedores en red' },
-];
+type Modo = 'entrar' | 'recuperar' | 'enviado';
+
+const traducirError = (msg: string) => {
+  if (/invalid login credentials/i.test(msg)) return 'El correo o la contraseña no coinciden.';
+  if (/email not confirmed/i.test(msg)) return 'Falta confirmar el correo. Revisa tu bandeja de entrada.';
+  if (/rate limit|too many/i.test(msg)) return 'Demasiados intentos. Espera unos minutos y vuelve a intentar.';
+  if (/network|fetch/i.test(msg)) return 'Sin conexión. Revisa el internet e intenta de nuevo.';
+  return msg;
+};
 
 export default function Auth() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const { user, loading, signIn, signUp } = useAuth();
-
-  const [activeTab, setActiveTab] = useState<'login' | 'register'>(
-    searchParams.get('tab') === 'register' ? 'register' : 'login'
-  );
-  const [email, setEmail] = useState('');
+  const { user, loading, signIn } = useAuth();
+  const [modo, setModo] = useState<Modo>('entrar');
+  const [email, setEmail] = useState(() => { try { return localStorage.getItem(LS_CORREO) ?? ''; } catch { return ''; } });
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<Role>('admin');
-  const [companyName, setCompanyName] = useState('');
-  const [waNumber, setWaNumber] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [verClave, setVerClave] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!loading && user) {
-      navigate('/');
-    }
-  }, [user, loading, navigate]);
+  useEffect(() => { if (!loading && user) navigate('/', { replace: true }); }, [user, loading, navigate]);
+  useEffect(() => { setError(''); }, [modo]);
 
-  const validateInputs = (isSignUp: boolean) => {
-    try {
-      emailSchema.parse(email);
-      passwordSchema.parse(password);
-      if (isSignUp && !fullName.trim()) {
-        toast.error('El nombre es requerido');
-        return false;
-      }
-      return true;
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        toast.error(error.errors[0].message);
-      }
-      return false;
-    }
+  const entrar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    const correo = email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(correo)) { setError('Escribe un correo válido.'); return; }
+    if (!password) { setError('Escribe tu contraseña.'); return; }
+    setEnviando(true);
+    const { error: err } = await signIn(correo, password);
+    setEnviando(false);
+    if (err) { setError(traducirError(err.message)); return; }
+    try { localStorage.setItem(LS_CORREO, correo); } catch { /* sin almacenamiento */ }
+    navigate('/', { replace: true });
   };
 
-  const handleSignIn = async (e: React.FormEvent) => {
+  const recuperar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateInputs(false)) return;
-    setIsSubmitting(true);
-    const { error } = await signIn(email, password);
-    setIsSubmitting(false);
-    if (error) {
-      if (error.message.includes('Invalid login credentials')) {
-        toast.error('Credenciales inválidas. Verifica tu email y contraseña.');
-      } else if (error.message.includes('Email not confirmed')) {
-        toast.error('Por favor confirma tu email antes de iniciar sesión.');
-      } else {
-        toast.error(error.message);
-      }
-    } else {
-      toast.success('¡Bienvenido de vuelta!');
-      navigate('/');
-    }
-  };
-
-  const handleSignUp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validateInputs(true)) return;
-    if (role === 'admin') {
-      if (!companyName.trim()) { toast.error('El nombre de la empresa es requerido'); return; }
-      if (!waNumber.trim())    { toast.error('El WhatsApp es requerido'); return; }
-    }
-    setIsSubmitting(true);
-    const { error } = await signUp(
-      email, password, fullName, role,
-      role === 'admin' ? companyName.trim() : undefined,
-      role === 'admin' ? waNumber.trim()    : undefined,
-    );
-    setIsSubmitting(false);
-    if (error) {
-      if (error.message.includes('User already registered')) {
-        toast.error('Este email ya está registrado. Intenta iniciar sesión.');
-      } else {
-        toast.error(error.message);
-      }
-    } else {
-      toast.success('¡Cuenta creada! Revisa tu email para confirmar.');
-    }
+    setError('');
+    const correo = email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(correo)) { setError('Escribe el correo con el que entras.'); return; }
+    setEnviando(true);
+    const { error: err } = await supabase.auth.resetPasswordForEmail(correo, { redirectTo: `${window.location.origin}/restablecer` });
+    setEnviando(false);
+    // Por seguridad no se dice si el correo existe o no: siempre el mismo mensaje.
+    if (err && /rate limit|too many/i.test(err.message)) { setError(traducirError(err.message)); return; }
+    setModo('enviado');
   };
 
   if (loading) {
-    return (
-      <div style={{ background: '#0f0f0f', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'DM Sans', sans-serif" }}>
-        <div style={{ color: '#555' }}>Cargando...</div>
-      </div>
-    );
+    return <div className="min-h-screen bg-background flex items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', fontFamily: "'DM Sans', sans-serif" }}>
+    <div className="min-h-[100dvh] bg-background grid lg:grid-cols-2">
+      {/* ── Formulario ── */}
+      <div className="flex flex-col px-6 py-8 sm:px-10">
+        <Marca />
+        <div className="flex-1 flex items-center justify-center py-10">
+          <div className="w-full max-w-sm">
+            {modo === 'entrar' && (
+              <form onSubmit={entrar} noValidate className="space-y-5">
+                <div className="space-y-1.5">
+                  <h1 className="font-sans text-2xl font-semibold tracking-tight">Inicia sesión</h1>
+                  <p className="text-sm text-muted-foreground">Entra con el correo que te dio tu administrador.</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email">Correo</Label>
+                  <Input id="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                    placeholder="tu@correo.com" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 bg-card text-base" autoFocus={!email} />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="password">Contraseña</Label>
+                    <button type="button" onClick={() => setModo('recuperar')} className="text-xs text-muted-foreground hover:text-foreground underline-offset-4 hover:underline">
+                      ¿La olvidaste?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Input id="password" type={verClave ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••"
+                      value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 bg-card pr-11 text-base" autoFocus={!!email} />
+                    <button type="button" onClick={() => setVerClave((v) => !v)} aria-label={verClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      className="absolute inset-y-0 right-0 w-11 flex items-center justify-center text-muted-foreground hover:text-foreground">
+                      {verClave ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+                {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+                <Button type="submit" className="w-full h-11 text-base" disabled={enviando}>
+                  {enviando ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Entrando…</> : 'Entrar'}
+                </Button>
+              </form>
+            )}
 
-      {/* ── LEFT PANEL ── */}
-      <div style={{ background: '#0f0f0f', borderRight: '1px solid #1f1f1f', width: '50%', minHeight: '100vh', padding: '48px', flexDirection: 'column', justifyContent: 'space-between' }} className="hidden md:flex">
+            {modo === 'recuperar' && (
+              <form onSubmit={recuperar} noValidate className="space-y-5">
+                <button type="button" onClick={() => setModo('entrar')} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+                  <ArrowLeft className="h-4 w-4" />Volver
+                </button>
+                <div className="space-y-1.5">
+                  <h1 className="font-sans text-2xl font-semibold tracking-tight">Recupera tu contraseña</h1>
+                  <p className="text-sm text-muted-foreground">Te enviamos un enlace al correo para crear una nueva.</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email-rec">Correo</Label>
+                  <Input id="email-rec" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
+                    placeholder="tu@correo.com" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 bg-card text-base" autoFocus />
+                </div>
+                {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+                <Button type="submit" className="w-full h-11 text-base" disabled={enviando}>
+                  {enviando ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Enviando…</> : 'Enviar enlace'}
+                </Button>
+              </form>
+            )}
 
-        {/* Logo */}
-        <button
-          onClick={() => navigate('/landing')}
-          style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-        >
-          <div style={{ background: '#C1272D', width: '34px', height: '34px', borderRadius: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <span style={{ color: 'white', fontWeight: 800, fontSize: '15px' }}>G</span>
-          </div>
-          <span style={{ color: 'white', fontWeight: 700, fontSize: '19px', fontFamily: "'DM Sans', sans-serif" }}>GRC AI OS</span>
-        </button>
-
-        {/* Main content */}
-        <div>
-          <h2 style={{ color: 'white', fontSize: 'clamp(22px, 2.5vw, 32px)', fontWeight: 800, lineHeight: 1.25, marginBottom: '32px' }}>
-            Tu operación de importación,{' '}
-            <span style={{ color: '#C1272D' }}>completamente automatizada.</span>
-          </h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '48px' }}>
-            {LEFT_FEATURES.map(f => (
-              <div key={f} style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                <span style={{ color: '#C1272D', fontWeight: 700, flexShrink: 0, marginTop: '2px' }}>✓</span>
-                <span style={{ color: '#888', fontSize: '14px', lineHeight: 1.5 }}>{f}</span>
+            {modo === 'enviado' && (
+              <div className="space-y-5 text-center">
+                <div className="mx-auto h-12 w-12 rounded-full bg-secondary flex items-center justify-center"><Mail className="h-5 w-5" /></div>
+                <div className="space-y-1.5">
+                  <h1 className="font-sans text-2xl font-semibold tracking-tight">Revisa tu correo</h1>
+                  <p className="text-sm text-muted-foreground">
+                    Si <span className="font-medium text-foreground">{email.trim().toLowerCase()}</span> tiene cuenta, te llegará un enlace para crear una contraseña nueva. Mira también en spam.
+                  </p>
+                </div>
+                <Button variant="outline" className="w-full h-11" onClick={() => setModo('entrar')}>Volver a iniciar sesión</Button>
               </div>
-            ))}
-          </div>
-
-          {/* Testimonial */}
-          <div style={{ background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '14px', padding: '20px' }}>
-            <p style={{ color: '#aaa', fontSize: '14px', lineHeight: 1.6, fontStyle: 'italic', marginBottom: '12px' }}>
-              "Antes tardaba 2 horas cobrando por WhatsApp. Ahora el Radar lo hace solo y recibí $340K en una semana."
-            </p>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#C1272D', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, fontSize: '13px' }}>M</div>
-              <div>
-                <div style={{ color: 'white', fontSize: '13px', fontWeight: 600 }}>María González</div>
-                <div style={{ color: '#555', fontSize: '12px' }}>Importadora — Bogotá</div>
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Stats */}
-        <div style={{ background: '#1a1a1a', border: '1px solid #2a2a2a', borderRadius: '16px', padding: '20px 24px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
-          {LEFT_STATS.map(s => (
-            <div key={s.label}>
-              <div style={{ color: '#C1272D', fontSize: '24px', fontWeight: 800 }}>{s.value}</div>
-              <div style={{ color: '#555', fontSize: '11px', marginTop: '4px', lineHeight: 1.3 }}>{s.label}</div>
-            </div>
-          ))}
-        </div>
+        <footer className="text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+          {CONTACTO_WHATSAPP ? (
+            <a href={`https://wa.me/${CONTACTO_WHATSAPP}?text=${encodeURIComponent('Hola, quiero usar GRC AI OS en mi negocio')}`} target="_blank" rel="noreferrer"
+              className="inline-flex items-center gap-1.5 hover:text-foreground">
+              <MessageCircle className="h-3.5 w-3.5" />¿Quieres usarlo en tu negocio? Escríbenos
+            </a>
+          ) : <span />}
+          <span>© {new Date().getFullYear()} GRC AI OS</span>
+        </footer>
       </div>
 
-      {/* ── RIGHT PANEL ── */}
-      <div style={{ flex: 1, background: 'white', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }} className="px-5 py-10 sm:px-8 md:px-10">
+      {/* ── Panel del producto (solo computador) ── */}
+      <aside className="hidden lg:flex relative overflow-hidden border-l border-border bg-secondary/60 flex-col justify-center px-12 xl:px-16">
+        <div className="max-w-lg">
+          <p className="text-xs font-medium text-muted-foreground">Para tiendas y negocios que venden producto</p>
+          <h2 className="font-sans mt-2 text-3xl xl:text-4xl font-semibold tracking-tight leading-tight">
+            Ventas, facturas e inventario de tu negocio en un solo lugar.
+          </h2>
+          <ul className="mt-6 space-y-2.5 text-sm text-muted-foreground">
+            <li>· Factura e imprime el tiquete desde el computador de la tienda.</li>
+            <li>· Inventario por talla y color, igual para todos los que venden.</li>
+            <li>· Desde el celular: cuánto vendiste hoy y qué hay que reponer.</li>
+          </ul>
+        </div>
+        <VistaPrevia />
+      </aside>
+    </div>
+  );
+}
 
-        {/* Mobile logo */}
-        <button
-          onClick={() => navigate('/landing')}
-          style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'none', border: 'none', cursor: 'pointer', marginBottom: '32px' }}
-          className="md:hidden"
-        >
-          <div style={{ background: '#C1272D', width: '32px', height: '32px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <span style={{ color: 'white', fontWeight: 800, fontSize: '14px' }}>G</span>
+function Marca() {
+  return (
+    <div className="inline-flex items-center gap-2.5 self-start">
+      <img src="/grc-logo.png" alt="" className="h-8 w-8 rounded-lg object-cover" />
+      <span className="text-[15px] font-semibold tracking-tight">GRC AI OS</span>
+    </div>
+  );
+}
+
+/** Dibujo de la app (ilustrativo, sin datos de nadie): muestra cómo se ve el Inicio. */
+function VistaPrevia() {
+  const barras = [62, 70, 38, 46, 58, 74, 44];
+  return (
+    <div aria-hidden className="mt-10 w-full max-w-lg rounded-2xl border border-border bg-card shadow-xl shadow-black/5 p-5 pointer-events-none select-none">
+      <div className="flex items-center justify-between">
+        <div className="space-y-1.5"><div className="h-2 w-20 rounded bg-muted" /><div className="h-3 w-36 rounded bg-foreground/80" /></div>
+        <div className="h-8 w-24 rounded-lg bg-foreground" />
+      </div>
+      <div className="mt-5 grid grid-cols-3 gap-3">
+        {['Vendido hoy', 'Facturas', 'Ticket promedio'].map((t, i) => (
+          <div key={t} className="rounded-xl border border-border p-3">
+            <p className="text-[10px] text-muted-foreground">{t}</p>
+            <div className="mt-2 h-3 rounded bg-foreground/80" style={{ width: `${70 - i * 15}%` }} />
+            <div className="mt-2 h-1.5 w-10 rounded bg-emerald-600/50" />
           </div>
-          <span style={{ color: '#111', fontWeight: 700, fontSize: '18px', fontFamily: "'DM Sans', sans-serif" }}>GRC AI OS</span>
-        </button>
-
-        <div style={{ width: '100%', maxWidth: '420px' }}>
-
-          {/* Heading */}
-          <div style={{ marginBottom: '28px' }}>
-            <h1 style={{ color: '#111', fontSize: '24px', fontWeight: 800, marginBottom: '6px' }}>
-              {activeTab === 'login' ? 'Bienvenido de vuelta' : 'Crea tu empresa'}
-            </h1>
-            <p style={{ color: '#999', fontSize: '14px' }}>
-              {activeTab === 'login'
-                ? 'Inicia sesión para acceder a tu panel'
-                : 'Configura tu cuenta en 2 minutos, sin tarjeta'}
-            </p>
-          </div>
-
-          {/* Tabs */}
-          <div style={{ background: '#f3f4f6', borderRadius: '12px', padding: '4px', display: 'flex', marginBottom: '28px' }}>
-            {(['login', 'register'] as const).map(tab => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                style={{
-                  flex: 1,
-                  background: activeTab === tab ? 'white' : 'transparent',
-                  color: activeTab === tab ? '#111' : '#888',
-                  border: 'none',
-                  borderRadius: '9px',
-                  padding: '10px 16px',
-                  minHeight: '44px',
-                  fontSize: '15px',
-                  fontWeight: activeTab === tab ? 600 : 400,
-                  cursor: 'pointer',
-                  boxShadow: activeTab === tab ? '0 1px 4px rgba(0,0,0,0.1)' : 'none',
-                  transition: 'all 0.15s ease',
-                  fontFamily: "'DM Sans', sans-serif",
-                }}
-              >
-                {tab === 'login' ? 'Iniciar sesión' : 'Crear empresa'}
-              </button>
-            ))}
-          </div>
-
-          {/* ── LOGIN FORM ── */}
-          {activeTab === 'login' && (
-            <form onSubmit={handleSignIn} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <div>
-                <Label htmlFor="login-email" style={{ color: '#374151', fontWeight: 500, fontSize: '13px' }}>
-                  Email
-                </Label>
-                <Input
-                  id="login-email"
-                  type="email"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  placeholder="tu@empresa.com"
-                  style={{ marginTop: '6px', borderColor: '#e5e7eb', fontSize: '16px' }}
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="login-password" style={{ color: '#374151', fontWeight: 500, fontSize: '13px' }}>
-                  Contraseña
-                </Label>
-                <div style={{ position: 'relative', marginTop: '6px' }}>
-                  <Input
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    style={{ borderColor: '#e5e7eb', paddingRight: '40px', fontSize: '16px' }}
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px', lineHeight: 1 }}
-                  >
-                    {showPassword ? '🙈' : '👁️'}
-                  </button>
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                style={{ background: isSubmitting ? '#ccc' : '#C1272D', color: 'white', border: 'none', borderRadius: '12px', padding: '14px', minHeight: '48px', fontSize: '16px', fontWeight: 700, cursor: isSubmitting ? 'not-allowed' : 'pointer', transition: 'opacity 0.15s', fontFamily: "'DM Sans', sans-serif" }}
-              >
-                {isSubmitting ? 'Ingresando...' : 'Ingresar'}
-              </button>
-              <p style={{ textAlign: 'center', fontSize: '13px', color: '#999', margin: 0 }}>
-                ¿No tienes cuenta?{' '}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('register')}
-                  style={{ color: '#C1272D', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: '13px', fontFamily: "'DM Sans', sans-serif" }}
-                >
-                  Crear empresa gratis
-                </button>
-              </p>
-            </form>
-          )}
-
-          {/* ── REGISTER FORM ── */}
-          {activeTab === 'register' && (
-            <form onSubmit={handleSignUp} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <div>
-                <Label htmlFor="register-name" style={{ color: '#374151', fontWeight: 500, fontSize: '13px' }}>
-                  Nombre completo
-                </Label>
-                <Input
-                  id="register-name"
-                  type="text"
-                  value={fullName}
-                  onChange={e => setFullName(e.target.value)}
-                  placeholder="Juan Pérez"
-                  style={{ marginTop: '6px', borderColor: '#e5e7eb', fontSize: '16px' }}
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="register-email" style={{ color: '#374151', fontWeight: 500, fontSize: '13px' }}>
-                  Email de empresa
-                </Label>
-                <Input
-                  id="register-email"
-                  type="email"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  placeholder="tu@empresa.com"
-                  style={{ marginTop: '6px', borderColor: '#e5e7eb', fontSize: '16px' }}
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="register-password" style={{ color: '#374151', fontWeight: 500, fontSize: '13px' }}>
-                  Contraseña
-                </Label>
-                <div style={{ position: 'relative', marginTop: '6px' }}>
-                  <Input
-                    id="register-password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    placeholder="Mínimo 6 caracteres"
-                    style={{ borderColor: '#e5e7eb', paddingRight: '40px', fontSize: '16px' }}
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px', lineHeight: 1 }}
-                  >
-                    {showPassword ? '🙈' : '👁️'}
-                  </button>
-                </div>
-              </div>
-              <div>
-                <Label style={{ color: '#374151', fontWeight: 500, fontSize: '13px' }}>Rol</Label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '8px' }}>
-                  {[
-                    { value: 'admin' as Role, label: '👑 Administrador', desc: 'Control total' },
-                    { value: 'colaborador' as Role, label: '👤 Colaborador', desc: 'Acceso básico' },
-                  ].map(r => (
-                    <button
-                      key={r.value}
-                      type="button"
-                      onClick={() => setRole(r.value)}
-                      style={{
-                        border: role === r.value ? '2px solid #C1272D' : '2px solid #e5e7eb',
-                        background: role === r.value ? 'rgba(193,39,45,0.04)' : 'white',
-                        borderRadius: '10px',
-                        padding: '12px',
-                        minHeight: '52px',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease',
-                        fontFamily: "'DM Sans', sans-serif",
-                      }}
-                    >
-                      <div style={{ fontSize: '13px', fontWeight: 600, color: '#111' }}>{r.label}</div>
-                      <div style={{ fontSize: '11px', color: '#999', marginTop: '2px' }}>{r.desc}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {role === 'admin' && (
-                <>
-                  <div>
-                    <Label htmlFor="register-company" style={{ color: '#374151', fontWeight: 500, fontSize: '13px' }}>
-                      Nombre de la empresa
-                    </Label>
-                    <Input
-                      id="register-company"
-                      type="text"
-                      value={companyName}
-                      onChange={e => setCompanyName(e.target.value)}
-                      placeholder="Mi Empresa S.A.S."
-                      style={{ marginTop: '6px', borderColor: '#e5e7eb', fontSize: '16px' }}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="register-wa" style={{ color: '#374151', fontWeight: 500, fontSize: '13px' }}>
-                      WhatsApp (con código de país)
-                    </Label>
-                    <Input
-                      id="register-wa"
-                      type="tel"
-                      value={waNumber}
-                      onChange={e => setWaNumber(e.target.value)}
-                      placeholder="573001234567"
-                      style={{ marginTop: '6px', borderColor: '#e5e7eb', fontSize: '16px' }}
-                    />
-                  </div>
-                </>
-              )}
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                style={{ background: isSubmitting ? '#ccc' : '#C1272D', color: 'white', border: 'none', borderRadius: '12px', padding: '14px', minHeight: '48px', fontSize: '16px', fontWeight: 700, cursor: isSubmitting ? 'not-allowed' : 'pointer', transition: 'opacity 0.15s', fontFamily: "'DM Sans', sans-serif" }}
-              >
-                {isSubmitting ? 'Creando cuenta...' : 'Crear cuenta gratis'}
-              </button>
-              <p style={{ textAlign: 'center', fontSize: '13px', color: '#999', margin: 0 }}>
-                ¿Ya tienes cuenta?{' '}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('login')}
-                  style={{ color: '#C1272D', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: '13px', fontFamily: "'DM Sans', sans-serif" }}
-                >
-                  Iniciar sesión
-                </button>
-              </p>
-            </form>
-          )}
+        ))}
+      </div>
+      <div className="mt-4 rounded-xl border border-border p-3">
+        <div className="flex items-end gap-2 h-24">
+          {barras.map((h, i) => <div key={i} className="flex-1 rounded-t-md bg-foreground/85" style={{ height: `${h}%` }} />)}
         </div>
       </div>
     </div>

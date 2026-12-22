@@ -15,6 +15,7 @@ import CommandCenter from "./pages/CommandCenter";
 // Cada pantalla se descarga cuando alguien entra a ella (antes: un solo archivo de 1,5 MB con todo).
 
 const Auth = lazy(() => import("./pages/Auth"));
+const Restablecer = lazy(() => import("./pages/Restablecer"));
 const LandingPage = lazy(() => import("./pages/LandingPage"));
 const Products = lazy(() => import("./pages/Products"));
 const ProductDetail = lazy(() => import("./pages/ProductDetail"));
@@ -57,6 +58,7 @@ const App = () => (
           <Routes>
             <Route path="/landing" element={<LandingPage />} />
             <Route path="/auth" element={<Auth />} />
+            <Route path="/restablecer" element={<Restablecer />} />
             <Route path="/registro" element={<Registro />} />
             <Route path="/catalogo" element={<CatalogoPublico />} />
             <Route path="/tienda" element={<TiendaPublica />} />
