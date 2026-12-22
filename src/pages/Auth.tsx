@@ -121,7 +121,7 @@ export default function Auth() {
     <div style={{ minHeight: '100vh', display: 'flex', fontFamily: "'DM Sans', sans-serif" }}>
 
       {/* ── LEFT PANEL ── */}
-      <div style={{ background: '#0f0f0f', borderRight: '1px solid #1f1f1f', width: '50%', minHeight: '100vh', padding: '48px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }} className="hidden md:flex">
+      <div style={{ background: '#0f0f0f', borderRight: '1px solid #1f1f1f', width: '50%', minHeight: '100vh', padding: '48px', flexDirection: 'column', justifyContent: 'space-between' }} className="hidden md:flex">
 
         {/* Logo */}
         <button

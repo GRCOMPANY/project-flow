@@ -48,25 +48,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { format, parseISO } from 'date-fns';
+import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import {
   Plus,
   Edit2,
   Trash2,
   Package,
-  Phone,
-  Calendar,
-  CreditCard,
   DollarSign,
-  TrendingUp,
   Clock,
   CheckCircle,
   ChevronDown,
-  User,
-  MessageSquare,
   Truck,
-  AlertTriangle,
   Percent,
   Wallet,
   CircleDot,
@@ -128,6 +121,8 @@ export default function Sales() {
   const { slug, name: companyName, tieneModulo, tiendaPublica } = useCompany();
   // Empresas sin revendedores (ej. una boutique) solo hacen venta directa: no se les pregunta el tipo.
   const usaRevendedores = tieneModulo('revendedores');
+  // Pedidos online (tienda): solo ahí tienen sentido digital/presencial y el seguimiento de entrega.
+  const usaTienda = tieneModulo('tienda');
   const { setupOn, nextKey, markStep } = useOnboarding();
   const isOnboardingStep = setupOn && nextKey === 'link';
 
@@ -510,20 +505,20 @@ export default function Sales() {
         )}
 
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-2xl font-bold">Ventas</h1>
-            <p className="text-muted-foreground">Control de ventas y cobros</p>
+        <div className="flex items-end justify-between gap-3 mb-4 md:mb-6">
+          <div className="min-w-0">
+            <h1 className="text-xl md:text-2xl font-semibold tracking-tight">Ventas</h1>
+            <p className="text-sm text-muted-foreground">Control de ventas y cobros</p>
           </div>
           {isAdmin && (
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setShowRecalcConfirm(true)} disabled={recalculating}>
-                <RefreshCw className={`w-4 h-4 mr-2 ${recalculating ? 'animate-spin' : ''}`} />
-                {recalculating ? 'Recalculando...' : 'Recalcular'}
+            <div className="flex gap-2 shrink-0">
+              <Button variant="outline" size="sm" onClick={() => setShowRecalcConfirm(true)} disabled={recalculating} title="Recalcular márgenes">
+                <RefreshCw className={`w-4 h-4 md:mr-2 ${recalculating ? 'animate-spin' : ''}`} />
+                <span className="hidden md:inline">{recalculating ? 'Recalculando...' : 'Recalcular'}</span>
               </Button>
-              <Button onClick={openNewForm}>
-                <Plus className="w-4 h-4 mr-2" />
-                Nueva venta
+              <Button size="sm" onClick={openNewForm}>
+                <Plus className="w-4 h-4 md:mr-2" />
+                <span className="hidden md:inline">Nueva venta</span>
               </Button>
             </div>
           )}
@@ -543,11 +538,11 @@ export default function Sales() {
         <Card className="mb-4">
           <CardContent className="pt-4 pb-2">
             <p className="text-sm font-medium text-muted-foreground mb-2">Ventas — {etiquetaPeriodo(periodo)}</p>
-            <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={dailyChartData}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
-                <XAxis dataKey="dia" tick={{ fontSize: 12 }} className="fill-muted-foreground" />
-                <YAxis tick={{ fontSize: 12 }} className="fill-muted-foreground" tickFormatter={(v) => `$${v.toLocaleString()}`} />
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart data={dailyChartData} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} className="stroke-border/50" />
+                <XAxis dataKey="dia" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} className="fill-muted-foreground" />
+                <YAxis width={44} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} className="fill-muted-foreground" tickFormatter={(v) => v >= 1e6 ? `$${(v / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 })}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${v}`} />
                 <Tooltip
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
@@ -555,87 +550,36 @@ export default function Sales() {
                     return (
                       <div className="rounded-lg border bg-background px-3 py-2 text-sm shadow-xl">
                         <p className="font-medium">{data.etiqueta}</p>
-                        <p className="text-muted-foreground">Total: <span className="font-semibold text-foreground">${data.total.toLocaleString()}</span></p>
-                        <p className="text-muted-foreground">Ganancia: <span className="font-semibold text-foreground">${data.ganancia.toLocaleString()}</span></p>
+                        <p className="text-muted-foreground">Total: <span className="font-semibold text-foreground">${data.total.toLocaleString('es-CO')}</span></p>
+                        <p className="text-muted-foreground">Ganancia: <span className="font-semibold text-foreground">${data.ganancia.toLocaleString('es-CO')}</span></p>
                       </div>
                     );
                   }}
                 />
-                <Bar dataKey="total" fill="#C1272D" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="total" fill="hsl(var(--foreground))" radius={[4, 4, 0, 0]} maxBarSize={36} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
         </Card>
 
-        {/* Dashboard Stats - Global */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-primary/10 rounded-lg">
-                  <TrendingUp className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Total vendido</p>
-                  <p className="text-2xl font-bold">${stats.totalSold.toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">{stats.totalSales} ventas</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-amber-500/10 rounded-lg">
-                  <Clock className="w-5 h-5 text-amber-600" />
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Pendiente</p>
-                  <p className="text-2xl font-bold text-amber-600">${stats.pendingAmount.toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">{stats.pendingCount} ventas</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-emerald-500/10 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-emerald-600" />
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Cobrado</p>
-                  <p className="text-2xl font-bold text-emerald-600">${stats.paidAmount.toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">{stats.paidCount} ventas</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {isAdmin && (
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-lg ${stats.netProfit >= 0 ? 'bg-emerald-500/10' : 'bg-destructive/10'}`}>
-                    <DollarSign className={`w-5 h-5 ${stats.netProfit >= 0 ? 'text-emerald-600' : 'text-destructive'}`} />
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Ganancia neta</p>
-                    <p className={`text-2xl font-bold ${stats.netProfit >= 0 ? 'text-emerald-600' : 'text-destructive'}`}>
-                      {stats.netProfit >= 0 ? '+' : ''}${stats.netProfit.toLocaleString()}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{stats.avgMargin.toFixed(0)}% margen</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
+        {/* Números del periodo */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+          {[
+            { t: 'Total vendido', v: `$${stats.totalSold.toLocaleString('es-CO')}`, sub: `${stats.totalSales} ventas`, cls: '' },
+            { t: 'Pendiente', v: `$${stats.pendingAmount.toLocaleString('es-CO')}`, sub: `${stats.pendingCount} ventas`, cls: stats.pendingAmount > 0 ? 'text-amber-600' : '' },
+            { t: 'Cobrado', v: `$${stats.paidAmount.toLocaleString('es-CO')}`, sub: `${stats.paidCount} ventas`, cls: 'text-emerald-700' },
+            ...(isAdmin ? [{ t: 'Ganancia neta', v: `${stats.netProfit >= 0 ? '' : '-'}$${Math.abs(stats.netProfit).toLocaleString('es-CO')}`, sub: `${stats.avgMargin.toFixed(0)}% margen`, cls: stats.netProfit >= 0 ? 'text-emerald-700' : 'text-destructive' }] : []),
+          ].map((k) => (
+            <div key={k.t} className="rounded-xl border border-border bg-card p-3.5 md:p-4 min-w-0">
+              <p className="text-xs text-muted-foreground truncate">{k.t}</p>
+              <p className={`text-lg md:text-2xl font-semibold tabular-nums tracking-tight mt-0.5 truncate ${k.cls}`}>{k.v}</p>
+              <p className="text-xs text-muted-foreground">{k.sub}</p>
+            </div>
+          ))}
         </div>
 
         {/* Stats por tipo */}
-        {isAdmin && (stats.directCount > 0 || stats.resellerCount > 0) && (
+        {isAdmin && usaRevendedores && (stats.directCount > 0 || stats.resellerCount > 0) && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
             <Card className="border-l-4 border-l-primary">
               <CardContent className="pt-6">
@@ -688,7 +632,7 @@ export default function Sales() {
         )}
 
         {/* Stats por origen de venta */}
-        {isAdmin && sales.length > 0 && (
+        {isAdmin && usaTienda && sales.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <Card className="border-l-4 border-l-sky-500">
               <CardContent className="pt-6">
@@ -807,6 +751,8 @@ export default function Sales() {
                 key={sale.id}
                 sale={sale}
                 isAdmin={isAdmin}
+                usaRevendedores={usaRevendedores}
+                usaTienda={usaTienda}
                 onEdit={() => openEditForm(sale)}
                 onDelete={() => setDeletingSale(sale)}
                 onPaymentToggle={() => handleQuickPaymentToggle(sale)}
@@ -1411,6 +1357,8 @@ export default function Sales() {
 interface SaleCardProps {
   sale: Sale;
   isAdmin: boolean;
+  usaRevendedores: boolean;
+  usaTienda: boolean;
   onEdit: () => void;
   onDelete: () => void;
   onPaymentToggle: () => void;
@@ -1418,241 +1366,113 @@ interface SaleCardProps {
   onOperationalStatusChange: (status: OperationalStatus) => void;
 }
 
-function SaleCard({ sale, isAdmin, onEdit, onDelete, onPaymentToggle, onOrderStatusChange, onOperationalStatusChange }: SaleCardProps) {
-  const getChannelLabel = (channel?: SalesChannel) => {
-    return SALES_CHANNELS.find(c => c.value === channel)?.label || channel || '-';
-  };
+/**
+ * Una venta, compacta para leerse bien en el celular. Lo que solo aplica a pedidos
+ * online (digital/presencial, entrega, seguimiento) o a mayoristas aparece únicamente
+ * si la empresa tiene esos módulos encendidos.
+ */
+function SaleCard({ sale, isAdmin, usaRevendedores, usaTienda, onEdit, onDelete, onPaymentToggle, onOrderStatusChange, onOperationalStatusChange }: SaleCardProps) {
+  const getChannelLabel = (channel?: SalesChannel) => SALES_CHANNELS.find(c => c.value === channel)?.label || channel || null;
+  const getPaymentMethodLabel = (method?: string) => PAYMENT_METHODS.find(m => m.value === method)?.label || method || null;
+  const orderStatusOption = ORDER_STATUS_OPTIONS.find(s => s.value === sale.orderStatus) || ORDER_STATUS_OPTIONS[0];
+  const operationalStatusOption = OPERATIONAL_STATUS_OPTIONS.find(s => s.value === sale.operationalStatus) || OPERATIONAL_STATUS_OPTIONS[0];
 
-  const getPaymentMethodLabel = (method?: string) => {
-    return PAYMENT_METHODS.find(m => m.value === method)?.label || method || '-';
-  };
-
-  const getOrderStatusOption = (status: OrderStatus) => {
-    return ORDER_STATUS_OPTIONS.find(s => s.value === status) || ORDER_STATUS_OPTIONS[0];
-  };
-
-  const getOperationalStatusOption = (status: OperationalStatus) => {
-    return OPERATIONAL_STATUS_OPTIONS.find(s => s.value === status) || OPERATIONAL_STATUS_OPTIONS[0];
-  };
-
-  const orderStatusOption = getOrderStatusOption(sale.orderStatus);
-  const operationalStatusOption = getOperationalStatusOption(sale.operationalStatus);
-
-  const totalCost = (sale.costAtSale || 0) * sale.quantity;
   const totalMargin = (sale.marginAtSale || 0) * sale.quantity;
   const hasLoss = (sale.marginAtSale || 0) < 0;
   const hasMarginData = sale.costAtSale !== undefined && sale.costAtSale !== null;
+  const fecha = new Date(sale.saleDate);
+  const meta = [
+    sale.saleType === 'revendedor' && sale.cliente ? sale.cliente.nombre : null,
+    sale.clientName,
+    sale.seller ? `Vendió ${sale.seller.name}` : null,
+    format(fecha, "d MMM · h:mm a", { locale: es }),
+    usaTienda ? getChannelLabel(sale.salesChannel) : null,
+    getPaymentMethodLabel(sale.paymentMethod),
+  ].filter(Boolean) as string[];
 
   return (
-    <Card className={`hover:shadow-md transition-shadow ${hasLoss ? 'border-destructive/50' : ''}`}>
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between gap-4">
-          {/* Main Info */}
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-2">
-              {/* Sale Type Badge */}
-              <Badge 
-                variant={sale.saleType === 'directa' ? 'default' : 'secondary'}
-                className="gap-1"
-              >
-                {sale.saleType === 'directa' ? (
-                  <>
-                    <Store className="w-3 h-3" />
-                    Directa
-                  </>
-                ) : (
-                  <>
-                    <Users className="w-3 h-3" />
-                    Revendedor
-                  </>
-                )}
-              </Badge>
-
-              {/* Sale Source Badge */}
-              <Badge 
-                variant="outline"
-                className={`gap-1 ${sale.saleSource === 'presencial' ? 'border-violet-500 text-violet-600' : 'border-sky-500 text-sky-600'}`}
-              >
-                {sale.saleSource === 'presencial' ? (
-                  <>
-                    <Handshake className="w-3 h-3" />
-                    Presencial
-                  </>
-                ) : (
-                  <>
-                    <Globe className="w-3 h-3" />
-                    Digital
-                  </>
-                )}
-              </Badge>
-              {sale.saleSource === 'presencial' && (
-                <Badge variant="outline" className="text-xs border-violet-500/50 text-violet-600">
-                  {sale.myPercentage}/{sale.partnerPercentage}
-                </Badge>
-              )}
-              
-              <Package className="w-4 h-4 text-muted-foreground" />
-              <span className="font-medium truncate">
-                {sale.product?.name || 'Producto eliminado'}
-              </span>
-              <span className="text-muted-foreground">×{sale.quantity}</span>
-              {hasLoss && (
-                <Badge variant="destructive" className="gap-1 text-xs">
-                  <AlertTriangle className="w-3 h-3" />
-                  PÉRDIDA
-                </Badge>
-              )}
-              <span className="font-bold text-lg ml-auto">
-                ${sale.totalAmount.toLocaleString()}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              {/* Quién compró (mayorista) */}
-              {sale.saleType === 'revendedor' && sale.cliente && (
-                <span className="flex items-center gap-1 text-foreground font-medium">
-                  <Users className="w-3 h-3" />
-                  {sale.cliente.nombre}
-                </span>
-              )}
-              {/* Quién vendió (equipo) */}
-              {sale.seller && (
-                <span className="flex items-center gap-1">
-                  🧑‍💼 {sale.seller.name}
-                </span>
-              )}
-              {sale.clientName && (
-                <span className="flex items-center gap-1">
-                  <User className="w-3 h-3" />
-                  {sale.clientName}
-                </span>
-              )}
-              {sale.clientPhone && (
-                <span className="flex items-center gap-1">
-                  <Phone className="w-3 h-3" />
-                  {sale.clientPhone}
-                </span>
-              )}
-              <span className="flex items-center gap-1">
-                <Calendar className="w-3 h-3" />
-                {format(new Date(sale.saleDate), 'dd MMM yyyy', { locale: es })}
-              </span>
-              <span className="flex items-center gap-1">
-                <MessageSquare className="w-3 h-3" />
-                {getChannelLabel(sale.salesChannel)}
-              </span>
-              <span className="flex items-center gap-1">
-                <CreditCard className="w-3 h-3" />
-                {getPaymentMethodLabel(sale.paymentMethod)}
-              </span>
-            </div>
-
-            {isAdmin && hasMarginData && (
-              <div className="flex items-center gap-3 text-xs mt-2 pt-2 border-t border-dashed">
-                <span className="text-muted-foreground">
-                  Costo: ${totalCost.toLocaleString()}
-                </span>
-                <span className="text-muted-foreground">|</span>
-                <span className={hasLoss ? 'text-destructive font-medium' : 'text-emerald-600 font-medium'}>
-                  Margen: {totalMargin >= 0 ? '+' : ''}${totalMargin.toLocaleString()} 
-                  ({(sale.marginPercentAtSale || 0).toFixed(0)}%)
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Status Badges */}
-          <div className="flex flex-col items-end gap-2">
-            <Badge
-              variant={sale.paymentStatus === 'pagado' ? 'default' : 'secondary'}
-              className={`cursor-pointer transition-colors ${
-                sale.paymentStatus === 'pagado'
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'bg-amber-500 hover:bg-amber-600 text-white'
-              }`}
-              onClick={isAdmin ? onPaymentToggle : undefined}
-            >
-              <DollarSign className="w-3 h-3 mr-1" />
-              {sale.paymentStatus === 'pagado' ? 'Pagado' : 'Pendiente'}
-            </Badge>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Badge
-                  variant="outline"
-                  className={`cursor-pointer gap-1 ${
-                    sale.orderStatus === 'entregado'
-                      ? 'border-emerald-600 text-emerald-600'
-                      : sale.orderStatus === 'en_progreso'
-                      ? 'border-sky-600 text-sky-600'
-                      : 'border-amber-500 text-amber-600'
-                  }`}
-                >
-                  <orderStatusOption.icon className="w-3 h-3" />
-                  {orderStatusOption.label}
-                  <ChevronDown className="w-3 h-3" />
-                </Badge>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {ORDER_STATUS_OPTIONS.map((status) => (
-                  <DropdownMenuItem
-                    key={status.value}
-                    onClick={() => onOrderStatusChange(status.value)}
-                    disabled={!isAdmin}
-                  >
-                    <status.icon className="w-4 h-4 mr-2" />
-                    {status.label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Badge
-                  variant="outline"
-                  className={`cursor-pointer gap-1 ${operationalStatusOption.color}`}
-                >
-                  <operationalStatusOption.icon className="w-3 h-3" />
-                  {operationalStatusOption.label}
-                  <ChevronDown className="w-3 h-3" />
-                </Badge>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {OPERATIONAL_STATUS_OPTIONS.map((status) => (
-                  <DropdownMenuItem
-                    key={status.value}
-                    onClick={() => onOperationalStatusChange(status.value)}
-                    disabled={!isAdmin}
-                  >
-                    <status.icon className={`w-4 h-4 mr-2 ${status.color.split(' ')[0]}`} />
-                    {status.label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-
-        {sale.notes && (
-          <p className="text-sm text-muted-foreground mt-2 pt-2 border-t">
-            {sale.notes}
+    <div className={`rounded-xl border bg-card p-3.5 md:p-4 ${hasLoss ? 'border-destructive/50' : 'border-border'}`}>
+      <div className="flex items-start gap-3">
+        <div className="flex-1 min-w-0">
+          <p className="font-medium leading-snug truncate">
+            {sale.product?.name || 'Producto eliminado'}
+            {sale.quantity > 1 && <span className="text-muted-foreground font-normal"> ×{sale.quantity}</span>}
           </p>
+          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{meta.join(' · ')}</p>
+        </div>
+        <div className="text-right shrink-0">
+          <p className="font-semibold tabular-nums">${sale.totalAmount.toLocaleString('es-CO')}</p>
+          {isAdmin && hasMarginData && (
+            <p className={`text-xs tabular-nums ${hasLoss ? 'text-destructive font-medium' : 'text-emerald-700'}`}>
+              {hasLoss ? 'Pérdida ' : '+'}${Math.abs(totalMargin).toLocaleString('es-CO')} · {(sale.marginPercentAtSale || 0).toFixed(0)}%
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+        <Badge
+          variant="outline"
+          className={`gap-1 font-medium ${isAdmin ? 'cursor-pointer' : ''} ${sale.paymentStatus === 'pagado' ? 'border-emerald-600/40 bg-emerald-50 text-emerald-700' : 'border-amber-500/50 bg-amber-50 text-amber-700'}`}
+          onClick={isAdmin ? onPaymentToggle : undefined}
+          title={isAdmin ? 'Tocar para cambiar' : undefined}
+        >
+          <DollarSign className="w-3 h-3" />
+          {sale.paymentStatus === 'pagado' ? 'Pagado' : 'Pendiente'}
+        </Badge>
+
+        {usaRevendedores && (
+          <Badge variant="secondary" className="gap-1 font-normal">
+            {sale.saleType === 'directa' ? <><Store className="w-3 h-3" />Directa</> : <><Users className="w-3 h-3" />Mayorista</>}
+          </Badge>
+        )}
+
+        {usaTienda && (
+          <>
+            <Badge variant="outline" className="gap-1 font-normal">
+              {sale.saleSource === 'presencial' ? <><Handshake className="w-3 h-3" />Presencial</> : <><Globe className="w-3 h-3" />Digital</>}
+              {sale.saleSource === 'presencial' && sale.partnerPercentage > 0 && <span className="text-muted-foreground">{sale.myPercentage}/{sale.partnerPercentage}</span>}
+            </Badge>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Badge variant="outline" className="cursor-pointer gap-1 font-normal">
+                  <orderStatusOption.icon className="w-3 h-3" />{orderStatusOption.label}<ChevronDown className="w-3 h-3" />
+                </Badge>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {ORDER_STATUS_OPTIONS.map((status) => (
+                  <DropdownMenuItem key={status.value} onClick={() => onOrderStatusChange(status.value)} disabled={!isAdmin}>
+                    <status.icon className="w-4 h-4 mr-2" />{status.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Badge variant="outline" className={`cursor-pointer gap-1 font-normal ${operationalStatusOption.color}`}>
+                  <operationalStatusOption.icon className="w-3 h-3" />{operationalStatusOption.label}<ChevronDown className="w-3 h-3" />
+                </Badge>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {OPERATIONAL_STATUS_OPTIONS.map((status) => (
+                  <DropdownMenuItem key={status.value} onClick={() => onOperationalStatusChange(status.value)} disabled={!isAdmin}>
+                    <status.icon className={`w-4 h-4 mr-2 ${status.color.split(' ')[0]}`} />{status.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
         )}
 
         {isAdmin && (
-          <div className="flex justify-end gap-2 mt-3 pt-3 border-t">
-            <Button variant="ghost" size="sm" onClick={onEdit}>
-              <Edit2 className="w-4 h-4 mr-1" />
-              Editar
-            </Button>
-            <Button variant="ghost" size="sm" className="text-destructive" onClick={onDelete}>
-              <Trash2 className="w-4 h-4 mr-1" />
-              Eliminar
-            </Button>
+          <div className="ml-auto flex">
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onEdit} title="Editar"><Edit2 className="w-4 h-4" /></Button>
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={onDelete} title="Eliminar"><Trash2 className="w-4 h-4" /></Button>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+
+      {sale.notes && <p className="text-xs text-muted-foreground mt-2 pt-2 border-t border-border">{sale.notes}</p>}
+    </div>
   );
 }

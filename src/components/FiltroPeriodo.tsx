@@ -97,25 +97,22 @@ export function FiltroPeriodo({ atajo, periodo, onChange, resumen }: Props) {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
       <Select value={atajo} onValueChange={(v) => {
         const a = v as AtajoPeriodo;
         onChange(a, a === 'personalizado' ? periodo : periodoDeAtajo(a));
       }}>
-        <SelectTrigger className="w-[150px] bg-card"><SelectValue /></SelectTrigger>
+        <SelectTrigger className="col-span-2 sm:w-[150px] bg-card"><SelectValue /></SelectTrigger>
         <SelectContent>
           {ATAJOS.map((a) => <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>)}
         </SelectContent>
       </Select>
-      <div className="flex items-center gap-1">
-        <Input type="date" aria-label="Desde" value={periodo.desde} max={hoyBogota()}
-          onChange={(e) => cambiarFecha('desde', e.target.value)} className="w-[150px] bg-card" />
-        <span className="text-muted-foreground text-sm px-1">a</span>
-        <Input type="date" aria-label="Hasta" value={periodo.hasta}
-          onChange={(e) => cambiarFecha('hasta', e.target.value)} className="w-[150px] bg-card" />
-      </div>
+      <Input type="date" aria-label="Desde" value={periodo.desde} max={hoyBogota()}
+        onChange={(e) => cambiarFecha('desde', e.target.value)} className="min-w-0 sm:w-[150px] bg-card" />
+      <Input type="date" aria-label="Hasta" value={periodo.hasta}
+        onChange={(e) => cambiarFecha('hasta', e.target.value)} className="min-w-0 sm:w-[150px] bg-card" />
       {resumen && (
-        <span className="ml-auto inline-flex items-center gap-1 rounded-md bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
+        <span className="col-span-2 sm:ml-auto inline-flex items-center gap-1 justify-self-start rounded-md bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
           <Calendar className="w-3 h-3" />{etiquetaPeriodo(periodo)} · {resumen}
         </span>
       )}

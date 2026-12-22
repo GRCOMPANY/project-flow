@@ -116,44 +116,70 @@ export default function Facturas() {
     imprimirTiquete(htmlTiquete(config, t));
   };
 
-  const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' });
+  // Un solo día: solo la hora. Varios días: fecha y hora.
+  const hora = (iso: string) => new Date(iso).toLocaleString('es-CO', {
+    timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit',
+    ...(periodo.desde !== periodo.hasta || numero ? { day: 'numeric', month: 'short' } : {}),
+  });
   const validas = facturas.filter((f) => f.estado !== 'anulada');
 
   return (
     <div className="min-h-screen bg-background">
       <CommandCenterNav />
-      <main className="max-w-7xl mx-auto px-4 py-6 md:py-8 space-y-6">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Facturas</h1>
-            <p className="text-sm text-muted-foreground mt-1">Por día o por periodo, buscar por número y reimprimir.</p>
+      <main className="max-w-7xl mx-auto px-4 py-5 md:px-8 md:py-8 space-y-4 md:space-y-6">
+        <header className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl md:text-2xl font-semibold tracking-tight">Facturas</h1>
+            <p className="text-sm text-muted-foreground hidden sm:block">Por día o por periodo, buscar por número y reimprimir.</p>
           </div>
-          <div className="flex gap-2">
-            {isAdmin && <Button variant="outline" size="sm" onClick={() => setConfigAbierta(true)}><Settings2 className="w-4 h-4 mr-1" />Tiquete y pagos</Button>}
+          <div className="flex gap-2 shrink-0">
+            {isAdmin && <Button variant="outline" size="sm" onClick={() => setConfigAbierta(true)} title="Tiquete y pagos"><Settings2 className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Tiquete y pagos</span></Button>}
             <Button asChild size="sm"><Link to="/facturar"><Receipt className="w-4 h-4 mr-1" />Facturar</Link></Button>
           </div>
         </header>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:gap-3">
           <FiltroPeriodo atajo={atajo} periodo={periodo} onChange={(a, p) => { setAtajo(a); setPeriodo(p); setNumero(''); }} />
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input placeholder="Buscar por número" value={numero} onChange={(e) => setNumero(e.target.value)} className="w-52 pl-9 bg-card" />
+            <Input placeholder="Buscar por número" inputMode="numeric" value={numero} onChange={(e) => setNumero(e.target.value)} className="w-full sm:w-52 pl-9 bg-card" />
           </div>
         </div>
 
-        <div className="grid md:grid-cols-[1fr_320px] gap-6 items-start">
+        <div className="grid md:grid-cols-[1fr_320px] gap-4 md:gap-6 items-start">
           <div className="rounded-2xl border border-border bg-card overflow-hidden">
             {isLoading ? (
               <div className="p-10 text-center text-muted-foreground">Cargando…</div>
             ) : facturas.length === 0 ? (
               <div className="p-10 text-center text-muted-foreground">No hay facturas {numero ? 'con ese número' : 'en este periodo'}.</div>
-            ) : (
-              <table className="w-full text-sm">
+            ) : (<>
+              {/* Celular: lista */}
+              <ul className="md:hidden divide-y divide-border">
+                {facturas.map((f) => (
+                  <li key={f.id} className={`flex items-center gap-3 px-4 py-3 ${f.estado === 'anulada' ? 'opacity-50' : ''}`}>
+                    <div className="flex-1 min-w-0">
+                      <p className={`font-medium tabular-nums text-sm ${f.estado === 'anulada' ? 'line-through' : ''}`}>
+                        {config ? numeroFactura(config, f.numero) : f.numero}
+                        {f.facturaElectronica && <span className="ml-2 text-[10px] rounded bg-muted px-1.5 py-0.5">FE</span>}
+                        {f.estado === 'anulada' && <span className="ml-2 text-[10px] rounded bg-red-50 text-red-700 px-1.5 py-0.5">Anulada</span>}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {[hora(f.fecha), f.cliente, f.asesor, f.pagos.map((p) => p.forma).join(' + ')].filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+                    <span className="font-semibold tabular-nums text-sm shrink-0">{pesos(f.total)}</span>
+                    <Button size="icon" variant="ghost" className="h-9 w-9 shrink-0" title="Reimprimir" onClick={() => reimprimir(f.id)}>
+                      <Printer className="w-4 h-4" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              {/* Computador: tabla */}
+              <table className="hidden md:table w-full text-sm">
                 <thead className="text-xs text-muted-foreground border-b border-border">
                   <tr>
                     <th className="text-left font-medium px-4 py-3">Número</th>
-                    <th className="text-left font-medium px-2 py-3 hidden sm:table-cell">Hora</th>
+                    <th className="text-left font-medium px-2 py-3 hidden sm:table-cell">Fecha</th>
                     <th className="text-left font-medium px-2 py-3">Cliente</th>
                     <th className="text-left font-medium px-2 py-3 hidden lg:table-cell">Asesor</th>
                     <th className="text-left font-medium px-2 py-3 hidden md:table-cell">Pago</th>
@@ -182,11 +208,11 @@ export default function Facturas() {
                   ))}
                 </tbody>
               </table>
-            )}
+            </>)}
           </div>
 
           {!numero && (
-            <aside className="rounded-2xl border border-border bg-card p-5 space-y-4">
+            <aside className="order-first md:order-none rounded-2xl border border-border bg-card p-4 md:p-5 space-y-4">
               <div>
                 <div className="text-xs text-muted-foreground">Vendido {periodo.desde === periodo.hasta && periodo.hasta === hoyBogota() ? 'hoy' : etiquetaPeriodo(periodo)}</div>
                 <div className="text-3xl font-semibold tabular-nums tracking-tight">{pesos(cuadre.total)}</div>
