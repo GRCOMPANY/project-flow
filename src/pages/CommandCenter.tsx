@@ -24,7 +24,7 @@ import { QuickActionsBar, generateSmartActions } from '@/components/command-cent
 import { ToastAction } from '@/components/ui/toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Activity } from 'lucide-react';
-import { InicioTienda } from '@/components/inicio/InicioTienda';
+import { InicioTienda } from '@/components/inicio/TableroTienda';
 
 function daysSince(dateStr: string): number {
   return Math.floor((Date.now() - new Date(dateStr).getTime()) / (1000 * 60 * 60 * 24));

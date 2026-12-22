@@ -1,8 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useSales, OPERATIONAL_STATUS_LABELS } from '@/hooks/useSales';
-import { FiltroPeriodo, periodoDeAtajo, limitesServidor, diasDelPeriodo, diaBogota, etiquetaPeriodo, type AtajoPeriodo, type Periodo } from '@/components/FiltroPeriodo';
+import { FiltroPeriodo, periodoDeAtajo, limitesServidor, diasDelPeriodo, diaBogota, etiquetaPeriodo, atajoDeUrl, hoyBogota, type AtajoPeriodo, type Periodo } from '@/components/FiltroPeriodo';
 import { useProducts } from '@/hooks/useProducts';
 import { useSellers } from '@/hooks/useSellers';
 import { useClientes } from '@/hooks/useClientes';
@@ -59,6 +59,7 @@ import {
   Clock,
   CheckCircle,
   ChevronDown,
+  X,
   Truck,
   Percent,
   Wallet,
@@ -107,8 +108,12 @@ const OPERATIONAL_STATUS_OPTIONS: { value: OperationalStatus; label: string; ico
 export default function Sales() {
   const navigate = useNavigate();
   // Periodo visible: la pantalla pide al servidor SOLO las ventas de ese rango de fechas.
-  const [atajo, setAtajo] = useState<AtajoPeriodo>('mes');
-  const [periodo, setPeriodo] = useState<Periodo>(() => periodoDeAtajo('mes'));
+  // Enlaces del Inicio: ?periodo=hoy|ultimos7|ultimos30, o ?pago=pendiente&desde=AAAA-MM-DD (por cobrar).
+  const [params, setParams] = useSearchParams();
+  const desdeUrl = /^\d{4}-\d{2}-\d{2}$/.test(params.get('desde') ?? '') ? params.get('desde')! : null;
+  const [soloPendientes, setSoloPendientes] = useState(params.get('pago') === 'pendiente');
+  const [atajo, setAtajo] = useState<AtajoPeriodo>(() => desdeUrl ? 'personalizado' : atajoDeUrl(params.get('periodo'), 'mes'));
+  const [periodo, setPeriodo] = useState<Periodo>(() => desdeUrl ? { desde: desdeUrl, hasta: hoyBogota() } : periodoDeAtajo(atajoDeUrl(params.get('periodo'), 'mes')));
   const rango = useMemo(() => limitesServidor(periodo), [periodo]);
   const { sales, loading, addSale, updateSale, deleteSale, updateOperationalStatus, recalculateAllSales } =
     useSales({ tipo: 'rango', ...rango });
@@ -174,9 +179,10 @@ export default function Sales() {
   const filteredSales = useMemo(() => {
     return sales.filter(s => {
       const dia = diaBogota(s.saleDate);
+      if (soloPendientes && (s.paymentStatus !== 'pendiente' || s.totalAmount <= 0)) return false;
       return dia >= periodo.desde && dia <= periodo.hasta;
     });
-  }, [sales, periodo]);
+  }, [sales, periodo, soloPendientes]);
 
   // Gráfico: por día si el periodo es corto; por mes si pasa de ~2 meses.
   const dailyChartData = useMemo(() => {
@@ -532,6 +538,14 @@ export default function Sales() {
             onChange={(a, p) => { setAtajo(a); setPeriodo(p); }}
             resumen={`${filteredSales.length} ventas`}
           />
+          {soloPendientes && (
+            <button
+              onClick={() => { setSoloPendientes(false); params.delete('pago'); params.delete('desde'); setParams(params, { replace: true }); }}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-500/50 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800"
+            >
+              Solo por cobrar <X className="w-3 h-3" />
+            </button>
+          )}
         </div>
 
         {/* Daily Sales Chart */}

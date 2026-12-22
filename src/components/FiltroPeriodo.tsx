@@ -8,13 +8,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
  */
 export interface Periodo { desde: string; hasta: string }
 
-export type AtajoPeriodo = 'hoy' | 'ayer' | 'semana' | 'mes' | 'mes_pasado' | 'anio' | 'personalizado';
+export type AtajoPeriodo = 'hoy' | 'ayer' | 'semana' | 'ultimos7' | 'mes' | 'ultimos30' | 'mes_pasado' | 'anio' | 'personalizado';
 
 const ATAJOS: { value: AtajoPeriodo; label: string }[] = [
   { value: 'hoy', label: 'Hoy' },
   { value: 'ayer', label: 'Ayer' },
   { value: 'semana', label: 'Esta semana' },
+  { value: 'ultimos7', label: 'Últimos 7 días' },
   { value: 'mes', label: 'Este mes' },
+  { value: 'ultimos30', label: 'Últimos 30 días' },
   { value: 'mes_pasado', label: 'Mes pasado' },
   { value: 'anio', label: 'Este año' },
   { value: 'personalizado', label: 'Personalizado' },
@@ -41,6 +43,8 @@ export function periodoDeAtajo(atajo: AtajoPeriodo, hoy = hoyBogota()): Periodo 
       const dow = (h.getUTCDay() + 6) % 7;
       return { desde: iso(new Date(h.getTime() - dow * 86_400_000)), hasta: hoy };
     }
+    case 'ultimos7': return { desde: iso(new Date(h.getTime() - 6 * 86_400_000)), hasta: hoy };
+    case 'ultimos30': return { desde: iso(new Date(h.getTime() - 29 * 86_400_000)), hasta: hoy };
     case 'mes': return { desde: `${y}-${pad(m + 1)}-01`, hasta: hoy };
     case 'mes_pasado': {
       const ini = new Date(Date.UTC(y, m - 1, 1));
@@ -118,4 +122,10 @@ export function FiltroPeriodo({ atajo, periodo, onChange, resumen }: Props) {
       )}
     </div>
   );
+}
+
+const ATAJOS_VALIDOS = new Set(ATAJOS.map((a) => a.value));
+/** Lee ?periodo= de la URL (lo usan los enlaces del Inicio). */
+export function atajoDeUrl(valor: string | null, porDefecto: AtajoPeriodo): AtajoPeriodo {
+  return valor && ATAJOS_VALIDOS.has(valor as AtajoPeriodo) ? (valor as AtajoPeriodo) : porDefecto;
 }
