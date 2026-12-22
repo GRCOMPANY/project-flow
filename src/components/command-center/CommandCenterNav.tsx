@@ -97,7 +97,7 @@ export function CommandCenterNav() {
             </Link>
 
             {/* Desktop nav links */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '2px', overflow: 'hidden' }} className="hidden md:flex">
+            <div style={{ alignItems: 'center', gap: '2px', overflow: 'hidden' }} className="hidden md:flex">
               {visibleItems.map(({ path, label, icon: Icon }) => {
                 const isActive = location.pathname === path;
                 const showBadge = path === '/sales' && newOrderCount > 0;
@@ -159,7 +159,7 @@ export function CommandCenterNav() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
 
               {/* User info + logout — desktop only */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }} className="hidden md:flex">
+              <div style={{ alignItems: 'center', gap: '10px' }} className="hidden md:flex">
                 <Avatar style={{ height: '34px', width: '34px' }}>
                   <AvatarImage src={profile?.avatarUrl} />
                   <AvatarFallback style={{ background: '#1C1917', color: 'white', fontSize: '12px', fontWeight: 700 }}>
@@ -188,8 +188,8 @@ export function CommandCenterNav() {
               {/* Hamburger — mobile only */}
               <button
                 onClick={() => setMobileOpen(o => !o)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B6459', padding: '6px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                className="md:hidden"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6B6459', padding: '6px', borderRadius: '8px', alignItems: 'center', justifyContent: 'center' }}
+                className="flex md:hidden"
               >
                 <Menu style={{ width: '24px', height: '24px' }} />
               </button>
